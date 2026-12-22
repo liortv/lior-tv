@@ -4,7 +4,7 @@
 const BACKUP = 'liortv.backup'; // { at: the last backup, later: don't remind before }
 const WEEK_MS = 7 * 864e5;
 // Belongs to this phone only: the password, the running timer and technical notes.
-const NOT_SAVED = [PASS, PASS_OK, GUARD, BACKUP, TIMER, MINE, VISITS];
+const NOT_SAVED = [PASS, PASS_OK, GUARD, BACKUP, TIMER, MINE, VISITS, UNSENT, ALIVE, REPORTED];
 
 /* ---------- backup ---------- */
 

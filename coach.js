@@ -183,3 +183,41 @@ function renderHolidays() {
 }
 $('holiday-row').addEventListener('click', () => go('holidays'));
 
+/* ---------- an email about a crash ---------- */
+
+function alertsText() {
+  const { on, key } = watcher.settings();
+  return !on ? 'כבוי' : key ? 'פועל' : 'חסר מפתח';
+}
+function renderAlerts() {
+  const { on = false, key = '' } = watcher.settings();
+  $('alerts-on').setAttribute('aria-checked', on);
+  $('alerts-steps').hidden = !on;
+  $('alerts-key').value = key;
+  showKey();
+}
+function showKey() {
+  const { key } = watcher.settings();
+  $('alerts-state').textContent = key ? 'המפתח נשמר.' : $('alerts-key').value.trim() ? 'זה לא נראה כמו מפתח שלם. תעתיק אותו שוב מהמייל.' : 'עוד אין מפתח.';
+  $('alerts-test').disabled = !key;
+}
+$('alerts-on').addEventListener('click', () => {
+  const now = watcher.settings();
+  if (!write(ALERTS, { ...now, on: !now.on })) return toast(NO_ROOM);
+  renderAlerts();
+});
+// More than the key may have been copied from the email, so only the key itself is taken.
+$('alerts-key').addEventListener('input', () => {
+  const key = $('alerts-key').value.match(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/i)?.[0] || '';
+  if (!write(ALERTS, { ...watcher.settings(), key })) return toast(NO_ROOM);
+  if (key) $('alerts-key').value = key;
+  showKey();
+});
+$('alerts-test').addEventListener('click', async () => {
+  $('alerts-test').disabled = true;
+  const answer = await watcher.post('Lior TV: בדיקה', 'אם קיבלת את זה, ההתראות עובדות.');
+  $('alerts-test').disabled = false;
+  toast(answer === 200 ? 'נשלח. בדוק את המייל, גם בספאם.'
+    : answer === 0 ? 'השליחה לא הצליחה. בדוק שיש אינטרנט.'
+    : answer === 429 ? 'נשלחו יותר מדי הודעות. נסה שוב מאוחר יותר.' : 'השירות לא קיבל את המפתח. תעתיק אותו שוב מהמייל.');
+});

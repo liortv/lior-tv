@@ -797,3 +797,9 @@ body:has(dialog[open]) :is(.backdrop i, .tile, .tile svg)  { animation-play-stat
 #now-body .primary { margin-top: 12px; }
 .now-first { display: block; margin-top: 12px; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; }
 fieldset[data-tip]::after { grid-column: 1 / -1; color: var(--dim); }
+.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 18px; }
+.steps .quiet, .steps .primary { display: block; width: 100%; margin-top: 8px; text-align: center; }
+.steps .primary:disabled { opacity: .45; }
+#alerts-key { font-size: 16px; }
+#alerts-state { margin: 6px 0 0; color: var(--dim); font-size: 14px; }
+a.quiet { color: var(--text); text-decoration: none; }

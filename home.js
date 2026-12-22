@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 18;
+const VERSION = 19;
 
 // The screens of buttons. The home screen has only a few, and each opens a screen with everything that belongs to it.
 // Something new goes into one of the inner lists. It needs a line here and a <section class="screen"> with the same id in index.html.
@@ -37,6 +37,7 @@ const MENUS = {
     { screen: 'set-colors', title: 'צבעים למקצועות', tip: 'בוחרים צבע לכל מקצוע', icon: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="15.500" r="4"/>' },
     { screen: 'set-backup', title: 'גיבוי', tip: 'שומר הכול לקובץ או מחזיר ממנו', text: backupText, icon: '<path d="M12 4v10M8 10.500l4 4 4-4M5 18.500h14"/>' },
     { screen: 'set-visits', title: 'כניסות לאתר', tip: 'כמה פעמים נכנסו, ומאיפה', icon: '<path d="M3 12c2.500-4.500 5.500-6.500 9-6.500s6.500 2 9 6.500c-2.500 4.500-5.500 6.500-9 6.500S5.500 16.500 3 12z"/><circle cx="12" cy="12" r="2.800"/>' },
+    { screen: 'set-alerts', title: 'התראה על תקלה', tip: 'מייל כשיש שגיאה באפליקציה', text: alertsText, icon: '<path d="M12 4L21 19.500H3zM12 10v4.500M12 17h.01"/>' },
     { act: openPass, title: 'סיסמה', tip: 'מחליף את סיסמת הכניסה', icon: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/>' },
     { screen: 'requests', title: 'בקשות', tip: 'רושמים מה לתקן או להוסיף', text: requestCount, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
   ],
@@ -126,6 +127,7 @@ function display(screen, back = false) {
   if (screen === 'set-colors') renderColors();
   if (screen === 'set-backup') renderBackup();
   if (screen === 'set-visits') renderVisits();
+  if (screen === 'set-alerts') renderAlerts();
   if (screen === 'holidays') renderHolidays();
   if (screen === 'exams') renderExams();
   if (screen === 'homework') renderHomework();
@@ -143,6 +145,7 @@ function display(screen, back = false) {
   if (before !== screen) glide(before, screen, back);
   if (before === 'videos' && screen !== 'videos') { stopFeed(); watchMemory(false); }
   if (screen === 'videos' && before !== 'videos') startFeed();
+  watcher.mark();
 }
 
 // The screen changes at once, without waiting for the browser's history: a player inside the feed
