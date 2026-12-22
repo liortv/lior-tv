@@ -81,7 +81,7 @@ function renderSchedule() {
     [next[at], next[at + by]] = [next[at + by], next[at]];
     saveDay(scheduleDay, next);
   };
-  const list = make('ol', 'glass card lessons');
+  const list = tip(make('ol', 'glass card lessons'), 'לחיצה על שם מחליפה אותו, חץ מזיז, איקס מוחק');
   list.append(...lessons.map((lesson, i) => {
     const name = lesson.subject || FREE;
     const li = make('li', lesson.id === editingLesson ? 'editing' : '');
@@ -249,7 +249,7 @@ function renderChart() {
   const today = new Date().getDay();
   const day = chartDay < 0 ? today : chartDay;
   const top = Math.max(4, ...counts); // one round doesn't fill the whole height
-  const bars = make('div', 'bars');
+  const bars = tip(make('div', 'bars'), 'לחיצה על יום מראה כמה למדת בו');
   bars.append(...counts.map((count, i) => {
     const button = make('button', i === today ? 'today' : '');
     button.type = 'button';
@@ -292,6 +292,7 @@ function goalBox(subject, scores) {
   const goal = goalOf(subject);
   const button = make('button', 'goal');
   button.type = 'button';
+  tip(button, goal === undefined ? 'קובעים איזה ממוצע אתה רוצה' : 'לחיצה משנה את היעד');
   button.addEventListener('click', () => openGoal(subject));
   if (goal === undefined) {
     button.append(make('b', '', 'הוספת יעד'));

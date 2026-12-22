@@ -4,7 +4,7 @@
 const BACKUP = 'liortv.backup'; // { at: the last backup, later: don't remind before }
 const WEEK_MS = 7 * 864e5;
 // Belongs to this phone only: the password, the running timer and technical notes.
-const NOT_SAVED = [PASS, PASS_OK, GUARD, BACKUP, TIMER];
+const NOT_SAVED = [PASS, PASS_OK, GUARD, BACKUP, TIMER, MINE, VISITS];
 
 /* ---------- backup ---------- */
 
@@ -135,6 +135,12 @@ function studyText() {
   if (!subjects.length) lines.push('עוד אין');
   subjects.forEach((subject) => lines.push(`- ${subject.name}: ממוצע ${scoreText(subject.average)}${goalOf(subject.name) === undefined ? '' : `, יעד ${goalOf(subject.name)}`} (${subject.list.map((grade) => `${scoreText(grade.score)} ב-${dayText(toDate(grade.date))}`).join(', ')})`));
   if (subjects.length) lines.push(`ממוצע כללי: ${scoreText(totalAverage(subjects))}`);
+
+  const last = loadList(QUIZZES).slice(-5);
+  if (last.length) {
+    title('מבחני תרגול אחרונים:');
+    last.forEach((quiz) => lines.push(`- ${quiz.subject}: ${quiz.score} (${dayText(toDate(quiz.day))})`));
+  }
 
   title('שיעורי בית:');
   const works = openWork();

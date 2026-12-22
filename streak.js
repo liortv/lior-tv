@@ -129,7 +129,7 @@ function openStreak() {
   const week = weekOf(dayKey());
   for (const [start, name] of [[week, 'הסיכום של השבוע, עד עכשיו'], [addDays(week, -7), 'הסיכום של השבוע שעבר']]) {
     if (!weekVideos(start).length) continue;
-    const button = make('button', 'primary', name);
+    const button = tip(make('button', 'primary', name), 'מראה מה ראית בסרטונים באותו שבוע');
     button.type = 'button';
     button.addEventListener('click', () => { $('streak-sheet').close(); openWrapped(start); });
     parts.push(button);
@@ -264,7 +264,7 @@ function openWrapped(start) {
     pair.append(make('dt', '', name), make('dd', '', value));
     sum.append(pair);
   }
-  const close = make('button', 'primary', 'סגירה');
+  const close = tip(make('button', 'primary', 'סגירה'), 'חוזר למסך הבית');
   close.type = 'button';
   close.addEventListener('click', () => $('wrapped').close());
 

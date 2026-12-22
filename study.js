@@ -87,12 +87,15 @@ function checklist(exam, foldable) {
   input.setAttribute('aria-label', `חלק חדש ללמוד: ${subject}`);
   const plus = make('button', '', 'הוספה');
   plus.type = 'submit';
+  tip(plus, 'מוסיף לרשימה');
+  tip(list, 'לחיצה מסמנת וי, איקס מוחק');
   form.append(input, plus);
   body.append(list, form);
   box.append(head, bar, body);
 
   if (foldable) {
     head.type = 'button';
+    tip(head, 'פותח וסוגר את הרשימה');
     head.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>');
     const fold = () => {
       body.hidden = folded.has(id);
@@ -119,6 +122,7 @@ function checklist(exam, foldable) {
       if (!saveParts(id, partsOf(id).map((p) => (p.id === part.id ? { ...p, done } : p)))) return;
       check.setAttribute('aria-checked', done);
       if (done) markStudy();
+      logMark(part.id, `${subject}: ${part.text}`, done);
       update();
     });
     const remove = make('button', 'part-remove');
@@ -177,7 +181,9 @@ function renderToday() {
   $('next-exam').replaceChildren(...(exam
     ? [make('span', '', 'המבחן הכי קרוב:'), subjectName('b', exam.subject), make('span', '', leftText(daysLeft(exam.date)))]
     : [make('span', '', 'אין מבחנים קרובים')]));
-  $('banners').replaceChildren(...upcoming().filter((e) => daysLeft(e.date) <= 1).map(examBanner));
+  renderBanners();
+  renderWeekCard();
+  renderDone();
   renderBackup();
   renderDay();
   const parts = exam?.parts || [];
@@ -194,15 +200,16 @@ function examBanner(exam) {
   banner.type = 'button';
   const parts = exam.parts || [];
   const left = parts.filter((part) => !part.done).length;
-  const more = today ? 'בהצלחה!' : !parts.length ? 'לחץ כדי לפתוח את הלוח' : !left ? 'סיימת את כל הרשימה. כל הכבוד!' : left === 1 ? 'נשאר לך עוד חלק אחד ללמוד' : `נשארו לך עוד ${left} חלקים ללמוד`;
+  const more = today ? 'בהצלחה!' : !parts.length ? 'אפשר להוסיף בלוח מה ללמוד' : !left ? 'סיימת את כל הרשימה. כל הכבוד!' : left === 1 ? 'נשאר לך עוד חלק אחד ללמוד' : `נשארו לך עוד ${left} חלקים ללמוד`;
   banner.append(make('strong', '', `${today ? 'היום' : 'מחר'} ${exam.kind} ב${exam.subject}`), make('span', '', more));
+  tip(banner, 'לחיצה פותחת את לוח המבחנים');
   banner.addEventListener('click', () => go('exams'));
   return banner;
 }
 
 /* ---------- timer ---------- */
 
-const NO_TIMER = { exam: '', before: 0, since: 0, step: 0, counted: 0 }; // counted: rounds that are already in the chart
+const NO_TIMER = { exam: '', before: 0, since: 0, step: 0, counted: 0, saved: 0 }; // counted, saved: rounds and minutes that were already written down
 let timer = { ...NO_TIMER, ...read(TIMER, {}) };
 let ticking = 0;
 let sound = null;
@@ -238,6 +245,22 @@ function startTimer() {
 // Every 25 minutes that were finished are counted, also if the phone was closed when they ended.
 function countRounds() {
   const ms = elapsed();
+  const minutes = learned(ms);
+  if (minutes > timer.saved) {
+    // Every minute goes to the day it was in, also when the phone was closed and midnight passed.
+    const started = (timer.since || Date.now()) - timer.before;
+    const byDay = {};
+    for (let m = timer.saved; m < minutes; m++) {
+      const day = dayKey(new Date(started + Math.floor(m / 25) * ROUND + (m % 25) * 60e3));
+      byDay[day] = (byDay[day] || 0) + 1;
+    }
+    Object.entries(byDay).forEach(([day, count]) => logDay((entry) => {
+      entry.min += count;
+      addSubject(entry.subjects, exams.find((e) => e.id === timer.exam)?.subject);
+    }, day));
+    timer.saved = minutes;
+    write(TIMER, timer);
+  }
   const done = Math.floor(ms / ROUND) + (ms % ROUND >= WORK ? 1 : 0);
   if (done <= timer.counted) return;
   const days = [];
@@ -254,14 +277,14 @@ function endTimer() {
   countRounds();
   const before = { ...timer };
   const minutes = learned(elapsed());
-  setTimer({ before: 0, since: 0, step: 0, counted: 0 });
+  setTimer({ before: 0, since: 0, step: 0, counted: 0, saved: 0 });
   toast(`למדת ${minutesText(minutes)}`, () => setTimer(before));
 }
 
 function tick() {
   const ms = elapsed();
   if (ms > FORGOTTEN) {
-    setTimer({ before: 0, since: 0, step: 0, counted: 0 });
+    setTimer({ before: 0, since: 0, step: 0, counted: 0, saved: 0 });
     toast('הטיימר נשאר דלוק הרבה זמן, אז עצרתי אותו.');
     return;
   }

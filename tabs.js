@@ -175,6 +175,7 @@ function renderTabs() {
       const button = make('button', 'tab', tab.name);
       button.type = 'button';
       button.dataset.tab = tab.id;
+      button.dataset.tip = tab.id === ALL ? 'כל העמודים' : tab.id === 'list' ? 'מה שבחרת' : 'רק מכאן';
       button.addEventListener('click', () => {
         unlockSound(); // this tap may also allow sound
         if (button.getAttribute('aria-pressed') === 'true') return;
@@ -186,6 +187,7 @@ function renderTabs() {
     const plus = make('button', 'tab tab-add');
     plus.type = 'button';
     plus.setAttribute('aria-label', 'הוספת עמוד או סרטון');
+    plus.dataset.tip = 'הוספה';
     plus.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
     plus.addEventListener('click', openAdd);
     $('tabs').replaceChildren(make('i', 'tab-light'), ...buttons, plus);

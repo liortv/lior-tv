@@ -98,11 +98,12 @@ function examCard(exam) {
     const button = make('button', '', text);
     button.type = 'button';
     button.setAttribute('aria-label', `${text}: ${exam.subject}`);
+    wordTip(button, text);
     button.addEventListener('click', action);
     buttons.append(button);
   };
   add(exam.done ? 'עוד לא עשיתי' : 'עשיתי', () => {
-    saveExams(exams.map((e) => (e.id === exam.id ? { ...e, done: !e.done } : e)));
+    finishExam(exam, !exam.done);
   });
   if (exam.done || days <= 0) add(gradeOf(exam.id) ? `ציון: ${scoreText(gradeOf(exam.id).score)}` : 'ציון', () => openExamGrade(exam));
   if (!exam.done && days >= 0) add('ללמוד', () => openStudy(exam.id));
@@ -114,6 +115,7 @@ function examCard(exam) {
 
   const cards = make('button', 'cards-link');
   cards.type = 'button';
+  tip(cards, 'פותח את הכרטיסיות של המבחן');
   cards.append(make('b', '', 'כרטיסיות שינון'), make('small', '', cardsText(cardsOf(exam.id).length)));
   cards.addEventListener('click', () => openCards(exam.id));
   const links = exam.done && !exam.cards?.length ? [] : [cards];
@@ -121,6 +123,7 @@ function examCard(exam) {
   if (notes) {
     const link = make('button', 'cards-link');
     link.type = 'button';
+    tip(link, 'פותח את מה שכתבת מהשיעורים');
     link.append(make('b', '', 'סיכומים מהמחברת'), make('small', '', notesText(notes)));
     link.addEventListener('click', () => openNotebook(exam.subject));
     links.push(link);

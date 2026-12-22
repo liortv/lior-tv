@@ -150,6 +150,7 @@ function pageCard(page) {
   open.target = '_blank';
   open.rel = 'noopener';
   open.textContent = 'פתיחת העמוד';
+  open.dataset.tip = 'פותח את העמוד ברשת עצמה';
   card.append(head, text, open);
   return card;
 }
@@ -441,12 +442,14 @@ function showError(slide, code) {
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = 'ניסיון נוסף';
+  retry.dataset.tip = 'טוען את הסרטון שוב';
   retry.addEventListener('click', () => { unmount(slide); slide.tries = 0; mount(slide); play(slide); });
   const link = document.createElement('a');
   link.href = slide.video.url;
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = `פתיחה ב${name}`;
+  link.dataset.tip = 'פותח את הסרטון מחוץ לאפליקציה';
   box.append(retry, link);
   slide.el.append(box);
 }
@@ -513,6 +516,7 @@ function toast(text, undo) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'ביטול';
+    button.dataset.tip = 'מחזיר למה שהיה';
     button.addEventListener('click', () => { box.classList.remove('show'); undo(); });
     box.append(button);
   }

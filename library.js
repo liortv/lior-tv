@@ -31,6 +31,7 @@ function endCard() {
   if (!showWatched) {
     const again = make('button', 'primary', 'להציג גם את מה שראיתי');
     again.type = 'button';
+    tip(again, 'מחזיר לפיד סרטונים שכבר ראית');
     again.addEventListener('click', () => { showWatched = true; openTab(activeTab); });
     card.append(again);
   }
@@ -65,6 +66,7 @@ function saveButton(video) {
   const draw = (on) => {
     button.setAttribute('aria-pressed', on);
     button.setAttribute('aria-label', on ? 'הסרה מהמועדפים' : 'שמירה למועדפים');
+    button.dataset.tip = on ? 'נשמר' : 'שמירה';
   };
   draw(loadSaved().some((v) => v.key === video.key));
   button.addEventListener('click', () => {
@@ -123,6 +125,7 @@ function renderSaved() {
     const li = videoRow(video, 'מועדפים', list);
     const remove = make('button', 'row-remove', 'הסרה');
     remove.type = 'button';
+    tip(remove, 'מהמועדפים');
     remove.setAttribute('aria-label', `הסרה מהמועדפים: ${video.title || ''}`);
     remove.addEventListener('click', () => {
       const before = read(SAVED, []);
@@ -209,6 +212,7 @@ async function renderSearch() {
     link.href = address + encodeURIComponent(text);
     link.target = '_blank';
     link.rel = 'noopener';
+    tip(link, 'פותח חיפוש שם');
     more.append(link);
   }
   $('search-list').append(more);

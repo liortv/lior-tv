@@ -89,17 +89,18 @@ function showCard() {
 
   const hint = make('p', 'flip-hint', 'נסה לענות, ואז גע בכרטיס');
   const answers = make('div', 'answers');
-  const answer = (name, text, level) => {
-    const choice = make('button', name, text);
+  const answer = (name, text, level, hint) => {
+    const choice = tip(make('button', name, text), hint);
     choice.type = 'button';
     choice.addEventListener('click', () => {
       if (!saveCards(deck, cardsOf(deck).map((c) => (c.id === card.id ? { ...c, level } : c)))) return;
+      logCard(subject, level > 0);
       showCard();
       drawDeckList();
     });
     return choice;
   };
-  answers.append(answer('knew', 'ידעתי', Math.min((card.level || 0) + 1, 4)), answer('missed', 'לא ידעתי', 0));
+  answers.append(answer('knew', 'ידעתי', Math.min((card.level || 0) + 1, 4), 'יחזור פחות'), answer('missed', 'לא ידעתי', 0, 'יחזור יותר'));
   answers.hidden = true;
   button.addEventListener('click', () => {
     const turned = button.classList.toggle('turned');

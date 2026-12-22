@@ -76,6 +76,7 @@ function renderHistory() {
   const button = (text, className, act) => {
     const b = make('button', className, text);
     b.type = 'button';
+    tip(b, className === 'plain' ? 'מוחק את הרשימה. הסרטונים נשארים' : 'מוסיף סרטונים ישנים יותר');
     b.addEventListener('click', act);
     parts.push(b);
   };
@@ -108,6 +109,7 @@ function likeButton(video) {
   const draw = (on) => {
     button.setAttribute('aria-pressed', on);
     button.setAttribute('aria-label', on ? 'ביטול הלב' : 'אהבתי');
+    button.dataset.tip = 'אהבתי';
   };
   draw(loadLikes().some((entry) => entry.url === video.url));
   button.addEventListener('click', () => {

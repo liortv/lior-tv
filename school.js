@@ -25,6 +25,7 @@ function textButton(text, label, action) {
   const button = make('button', '', text);
   button.type = 'button';
   button.setAttribute('aria-label', label);
+  if (WORD_TIPS[text]) wordTip(button, text);
   button.addEventListener('click', action);
   return button;
 }
@@ -77,6 +78,7 @@ function renderGrades() {
   const subjects = gradeSubjects();
   const add = make('button', 'plain', 'הוספת יעד למקצוע');
   add.type = 'button';
+  tip(add, 'כותבים איזה ממוצע אתה רוצה');
   add.addEventListener('click', () => openGoal());
   // Goals of subjects that have no grade yet.
   const waiting = Object.values(read(GOALS, {})).filter((goal) => !subjects.some((subject) => sameName(subject.name) === sameName(goal.subject)));
@@ -169,6 +171,7 @@ function workCard(work) {
   const li = paint(make('li', `glass card tinted work${work.done ? ' done' : days <= 1 ? ' soon' : ''}`), work.subject);
   const check = make('button', 'part');
   check.type = 'button';
+  tip(check, 'לחיצה מסמנת שסיימת');
   check.setAttribute('role', 'checkbox');
   check.setAttribute('aria-checked', work.done);
   check.innerHTML = '<i class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></i>';
@@ -179,7 +182,10 @@ function workCard(work) {
     const done = check.getAttribute('aria-checked') !== 'true';
     // The tick is seen first, and only then the card moves to its new place.
     const later = () => { clearTimeout(workTimer); workTimer = setTimeout(drawHomework, 650); };
-    if (saveList(HOMEWORK, loadList(HOMEWORK).map((w) => (w.id === work.id ? { ...w, done } : w)), later)) check.setAttribute('aria-checked', done);
+    if (saveList(HOMEWORK, loadList(HOMEWORK).map((w) => (w.id === work.id ? { ...w, done } : w)), later)) {
+      check.setAttribute('aria-checked', done);
+      logMark(work.id, `שיעורי בית ב${work.subject}: ${work.text}`, done);
+    }
   });
   const foot = make('div', 'work-foot');
   if (!work.done) foot.append(make('span', 'left', dueText(days)));
@@ -208,6 +214,7 @@ function renderHomework() {
   if (done.length) {
     const clear = make('button', 'plain', 'מחיקת כל מה שסיימתי');
     clear.type = 'button';
+    tip(clear, 'מנקה מהרשימה את מה שסומן');
     clear.addEventListener('click', () => {
       const gone = loadList(HOMEWORK).filter((work) => work.done);
       if (saveList(HOMEWORK, openWork(), drawHomework)) toast('נמחק', () => saveList(HOMEWORK, [...loadList(HOMEWORK), ...gone], drawHomework));

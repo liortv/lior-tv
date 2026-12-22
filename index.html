@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=16">
-  <script src="theme.js?v=16"></script>
+  <link rel="stylesheet" href="style.css?v=17">
+  <script src="theme.js?v=17"></script>
 </head>
 <body class="sound-on" data-screen="home">
   <div id="safe"></div>
@@ -50,6 +50,13 @@
       <button id="gear" type="button" data-screen="settings" aria-label="הגדרות"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.500l1 2.600 2 .8 2.500-1.200 1.800 1.800-1.200 2.500.8 2 2.600 1-2.600 1-.8 2 1.200 2.500-1.800 1.800-2.500-1.200-2 .8-1 2.600-1-2.600-2-.8-2.500 1.200-1.800-1.800 1.200-2.500-.8-2-2.600-1 2.600-1 .8-2-1.200-2.500 1.800-1.800 2.500 1.200 2-.8z"/></svg></button>
       <div class="brand"><img src="logo.svg" alt=""><h1 dir="ltr">Lior TV</h1></div>
       <div id="banners"></div>
+      <div id="week-card" class="glass" hidden>
+        <div id="week-body"></div>
+        <div class="two">
+          <button id="week-open" class="primary" type="button">הסיכום המלא</button>
+          <button id="week-close" class="quiet" type="button">סגירה</button>
+        </div>
+      </div>
       <div id="remind" class="glass" hidden>
         <p><strong>זמן לגיבוי</strong><span id="remind-text"></span></p>
         <button id="remind-go" class="primary" type="button">גיבוי</button>
@@ -65,8 +72,9 @@
           <button id="study-open" class="primary" type="button" data-screen="study"></button>
           <p class="study-streak"></p>
         </div>
+        <button id="done-open" class="quiet" type="button"></button>
       </div>
-      <div id="tiles"></div>
+      <div id="tiles" class="menu"></div>
       <p id="version"></p>
     </section>
     <section id="videos" class="screen"><nav id="tabs" aria-label="עמודים"></nav><div id="feed" tabindex="0" aria-label="פיד הסרטונים"></div></section>
@@ -140,8 +148,19 @@
       </div>
       <div id="history-list"></div>
     </section>
-    <section id="settings" class="screen">
-      <h2 class="group">תצוגה</h2>
+    <section id="hub-videos" class="screen"><div class="menu"></div></section>
+    <section id="hub-exams" class="screen"><div class="menu"></div></section>
+    <section id="hub-study" class="screen"><div class="menu"></div></section>
+    <section id="settings" class="screen"><div class="menu"></div></section>
+    <section id="quiz" class="screen"><div id="quiz-body"></div></section>
+    <section id="week" class="screen">
+      <div id="week-chips" class="chips" role="group" aria-label="איזה שבוע">
+        <button id="week-now" type="button">השבוע</button>
+        <button id="week-before" type="button">השבוע שעבר</button>
+      </div>
+      <div id="week-full"></div>
+    </section>
+    <section id="set-look" class="screen">
       <div class="glass panel">
         <h3>ערכות מוכנות</h3>
         <ul id="look-pairs" class="swatches"></ul>
@@ -154,19 +173,35 @@
         <ul id="look-accent" class="swatches"></ul>
       </div>
       <button id="look-move" class="glass panel switch" type="button" role="switch">
-        <span><strong>תנועה ברקע</strong><small>אפשר לכבות כדי לחסוך סוללה</small></span><i></i>
+        <span><strong>תנועה ברקע</strong><small>לחיצה מפעילה או מכבה. כיבוי חוסך סוללה.</small></span><i></i>
       </button>
-      <h2 class="group">צבעים למקצועות</h2>
-      <div id="color-list" class="glass panel"></div>
-      <h2 class="group">גיבוי</h2>
+    </section>
+    <section id="set-colors" class="screen"><div id="color-list" class="glass panel"></div></section>
+    <section id="set-backup" class="screen">
       <div class="glass panel">
-        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, ציונים, יעדים, שיעורי בית, מערכת שעות, מחברת, גרף הלמידה, רצפים, סרטונים, צבעים והגדרות.</p>
+        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, מבחני תרגול, ציונים, יעדים, שיעורי בית, מערכת שעות, סיכומים, יומן הלמידה, רצפים, סרטונים, צבעים והגדרות.</p>
         <p id="backup-last"></p>
         <button id="backup-go" class="primary" type="button">גיבוי</button>
         <label class="file-button"><input id="restore-file" type="file"><span>שחזור</span></label>
       </div>
-      <h2 class="group">סיסמה</h2>
-      <button id="pass-open" class="glass panel switch" type="button"><strong>שינוי סיסמה</strong></button>
+    </section>
+    <section id="set-visits" class="screen">
+      <div class="glass panel">
+        <dl class="wrap-sum">
+          <div><dt>מהטלפון שלי</dt><dd id="count-mine">?</dd></div>
+          <div><dt>ממכשירים אחרים</dt><dd id="count-others">?</dd></div>
+        </dl>
+        <p id="visits-text" role="status"></p>
+        <button id="visits-again" class="primary" type="button">בדיקה עכשיו</button>
+      </div>
+      <button id="visits-mine" class="glass panel switch" type="button" role="switch">
+        <span><strong>זה הטלפון שלי</strong><small>לחיצה קובעת איפה הכניסות מכאן נספרות</small></span><i></i>
+      </button>
+      <div class="glass panel">
+        <h3>מה זה סופר?</h3>
+        <p>כל פתיחה של האתר, גם אם לא עברו את מסך הסיסמה. גם מכשיר אחר שלך, או פתיחה בספארי ולא מהאייקון, נספרים כמכשיר אחר.</p>
+        <p>הספירה בשירות חינמי בשם Abacus. האפליקציה שולחת לו רק "עוד כניסה אחת", בלי שם ובלי שום דבר ממה ששמרת. אי אפשר לדעת מי נכנס, רק כמה פעמים.</p>
+      </div>
     </section>
   </main>
 
@@ -329,7 +364,7 @@
       <p id="color-text"></p>
       <div class="two">
         <button id="color-no" class="primary" type="button">צבע אחר</button>
-        <button id="color-yes" type="button">לבחור בכל זאת</button>
+        <button id="color-yes" class="quiet" type="button">לבחור בכל זאת</button>
       </div>
     </div>
     <button id="color-auto" class="plain" type="button">שהאפליקציה תבחר לבד</button>
@@ -362,6 +397,18 @@
       <button id="goal-close" class="plain" type="button">ביטול</button>
     </form>
   </dialog>
+  <dialog id="done-sheet" aria-labelledby="done-title">
+    <form id="done-form" novalidate>
+      <h1 id="done-title" tabindex="-1" autofocus>מה למדת היום?</h1>
+      <p id="done-known"></p>
+      <div id="done-list"></div>
+      <label for="done-other">משהו אחר (לא חובה)</label>
+      <input id="done-other" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <p id="done-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">סיימתי להיום</button>
+      <button id="done-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
   <datalist id="subjects"></datalist>
 
   <div id="lock" hidden>
@@ -377,22 +424,25 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=16"></script>
-  <script src="app.js?v=16"></script>
-  <script src="tabs.js?v=16"></script>
-  <script src="exams.js?v=16"></script>
-  <script src="library.js?v=16"></script>
-  <script src="history.js?v=16"></script>
-  <script src="discover.js?v=16"></script>
-  <script src="requests.js?v=16"></script>
-  <script src="streak.js?v=16"></script>
-  <script src="study.js?v=16"></script>
-  <script src="school.js?v=16"></script>
-  <script src="planner.js?v=16"></script>
-  <script src="colors.js?v=16"></script>
-  <script src="cards.js?v=16"></script>
-  <script src="lock.js?v=16"></script>
-  <script src="backup.js?v=16"></script>
-  <script src="home.js?v=16"></script>
+  <script src="nets.js?v=17"></script>
+  <script src="app.js?v=17"></script>
+  <script src="tabs.js?v=17"></script>
+  <script src="exams.js?v=17"></script>
+  <script src="library.js?v=17"></script>
+  <script src="history.js?v=17"></script>
+  <script src="discover.js?v=17"></script>
+  <script src="requests.js?v=17"></script>
+  <script src="streak.js?v=17"></script>
+  <script src="study.js?v=17"></script>
+  <script src="school.js?v=17"></script>
+  <script src="planner.js?v=17"></script>
+  <script src="colors.js?v=17"></script>
+  <script src="cards.js?v=17"></script>
+  <script src="lock.js?v=17"></script>
+  <script src="learn.js?v=17"></script>
+  <script src="visits.js?v=17"></script>
+  <script src="backup.js?v=17"></script>
+  <script src="tips.js?v=17"></script>
+  <script src="home.js?v=17"></script>
 </body>
 </html>

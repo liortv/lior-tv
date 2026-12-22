@@ -138,8 +138,9 @@ async function renderDiscover() {
     : 'הסרטונים של היום. לחץ על הלב בסרטונים שאתה אוהב, ומחר הרשימה תתאים לך יותר.');
   const all = make('button', 'primary', 'להפעיל את הכול');
   all.type = 'button';
+  tip(all, 'מתחיל לנגן אחד אחרי השני');
   all.addEventListener('click', () => playList('גלה', list, list.find((v) => !isWatched(v.key))?.key));
-  const grid = make('div', 'picks');
+  const grid = tip(make('div', 'picks'), 'לחיצה על תמונה מפעילה את הסרטון');
   grid.append(...list.map((video, i) => pickCard(video, list, i)));
   $('discover-list').replaceChildren(head, all, grid);
 }

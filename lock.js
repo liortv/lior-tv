@@ -79,11 +79,11 @@ onSubmit('pass-form', 'pass-msg', async () => {
   $('pass-sheet').close();
   toast('הסיסמה הוחלפה');
 });
-$('pass-open').addEventListener('click', () => {
+function openPass() {
   $('pass-form').reset();
   $('pass-msg').textContent = '';
   $('pass-sheet').showModal();
-});
+}
 $('pass-close').addEventListener('click', () => $('pass-sheet').close());
 $('pass-sheet').addEventListener('click', (event) => { if (event.target === $('pass-sheet')) $('pass-sheet').close(); });
 

@@ -31,6 +31,7 @@ function requestCard(request) {
   const add = (text, act) => {
     const button = make('button', '', text);
     button.type = 'button';
+    wordTip(button, text);
     button.setAttribute('aria-label', `${text}: ${request.text}`);
     button.addEventListener('click', act);
     buttons.append(button);
