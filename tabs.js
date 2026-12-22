@@ -33,30 +33,49 @@ const loadTabs = () => ({ order: [], removed: [], mine: [], pages: {}, ...read(T
 
 /* ---------- the list ---------- */
 
-async function loadFile() {
-  let text = '';
-  fileFailed = false;
-  try {
-    const res = await fetch('videos.txt', { cache: 'no-store' });
-    if (!res.ok) throw new Error(res.status);
-    text = await res.text();
-  } catch { fileFailed = true; return; }
-  ready = [];
-  loose = [];
+function readList(text) {
+  const tabs = [];
+  const others = [];
   let tab = null;
   for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
     const start = line.match(/^\[([\w-]*)\]\s*(.*)$/);
     if (start) {
       tab = start[1] ? { id: start[1], name: start[2] || start[1], pages: [], videos: [] } : null;
-      if (tab) ready.push(tab);
+      if (tab) tabs.push(tab);
     } else if (line && !line.startsWith('#')) {
       const item = parseLink(line);
       if (item?.kind === 'page') tab?.pages.push(item);
-      else if (item) (tab ? tab.videos : loose).push(item);
+      else if (item) (tab ? tab.videos : others).push(item);
     }
   }
+  return { tabs, others };
 }
 
+// Fresh YouTube Shorts, collected every few hours by the GitHub action "Update shorts".
+// Read straight from the repository, because the site isn't rebuilt when the action saves the file.
+const SHORTS = 'https://raw.githubusercontent.com/liortv/lior-tv/main/shorts.txt';
+async function loadShorts() {
+  try {
+    const res = await fetch(SHORTS, { signal: AbortSignal.timeout(3000) });
+    return res.ok ? readList(await res.text()).tabs : [];
+  } catch { return []; } // the ones in videos.txt are used instead
+}
+
+async function loadFile() {
+  const shorts = loadShorts();
+  fileFailed = false;
+  try {
+    const res = await fetch('videos.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const list = readList(await res.text());
+    ready = list.tabs;
+    loose = list.others;
+  } catch { fileFailed = true; return; }
+  for (const { id, videos: fresh } of await shorts) {
+    const tab = ready.find((t) => t.id === id);
+    if (tab && fresh.length) tab.videos = [...tab.videos.filter((v) => v.net !== 'youtube'), ...fresh];
+  }
+}
 // Every tab, in the user's order. Tabs that are new in the file come last.
 function everyTab() {
   const saved = loadTabs();
