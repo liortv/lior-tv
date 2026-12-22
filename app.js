@@ -16,7 +16,7 @@ let unlockedAt = 0;
 let preloadTimer = 0;
 let userPaused = false;
 let soundTimer = 0;
-let readyTimer = 0;
+
 
 /* ---------- links ---------- */
 
@@ -181,13 +181,15 @@ function show(index) {
   if (slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
   mount(slide);
   play(slide);
-  watchLoading(slide);
 }
 
 // After the swipe ends: keep the previous video and the next ones, remove the rest.
 function settle() {
   slides.forEach((slide, i) => {
-    if (i < current - 1 || i > current + AHEAD) unmount(slide);
+    if (i < current - 1 || i > current + AHEAD) {
+      unmount(slide);
+      slide.tries = 0;
+    }
     else if (i !== current) hold(slide);
   });
   preload();
@@ -210,16 +212,26 @@ function preload() {
   preloadTimer = setTimeout(preload, 500);
 }
 
-// A player that says nothing never loaded: offer a retry. One that is alive but not ready wants a tap.
-function watchLoading(slide) {
-  clearTimeout(readyTimer);
-  readyTimer = setTimeout(() => {
-    if (slide !== slides[current] || slide.ready || slide.el.querySelector('.notice')) return;
-    if (slide.alive) needsTap(slide);
-    else showError(slide);
-  }, 8000);
+// Now and then TikTok's player gets stuck while loading, and loading it again fixes it.
+// Checks every second, so a stuck video is usually replaced before anyone swipes to it.
+const PATIENCE = [4000, 6000, 8000]; // how long to wait on each try
+function rescue() {
+  if (document.hidden) return;
+  slides.forEach((slide, i) => {
+    if (!slide.frame || slide.ready || slide.el.querySelector('.notice')) return;
+    const tries = slide.tries || 0;
+    if (Date.now() - slide.since < PATIENCE[Math.min(tries, 2)]) return;
+    if (i === current && slide.alive) needsTap(slide);
+    else if (tries < 2) {
+      const wanted = slide.wanted;
+      unmount(slide);
+      slide.tries = tries + 1;
+      mount(slide);
+      slide.wanted = wanted;
+    } else if (i === current) showError(slide);
+  });
 }
-
+setInterval(rescue, 1000);
 function needsTap(slide) {
   slide.el.querySelector('.hint').textContent = 'הקש על הסרטון כדי להפעיל. להמשך, החלק כאן למעלה';
   slide.el.classList.add('direct');
@@ -287,6 +299,7 @@ window.addEventListener('message', (event) => {
 
   if (data.type === 'onPlayerReady') {
     slide.ready = true;
+    slide.tries = 0;
     slide.el.classList.remove('direct');
     slide.el.querySelector('.notice')?.remove(); // it was only slow
     if (slide.wanted) play(slide); else send(slide, 'mute');
@@ -322,7 +335,7 @@ function showError(slide, code) {
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = 'ניסיון נוסף';
-  retry.addEventListener('click', () => { unmount(slide); mount(slide); play(slide); watchLoading(slide); });
+  retry.addEventListener('click', () => { unmount(slide); slide.tries = 0; mount(slide); play(slide); });
   const link = document.createElement('a');
   link.href = slide.video.url;
   link.target = '_blank';
