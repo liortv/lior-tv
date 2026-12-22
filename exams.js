@@ -5,38 +5,23 @@ const EXAMS = 'liortv.exams';
 const SETUP = 'liortv.setup'; // the version whose exams were already added
 const SOON = 3; // this many days or fewer gets the bright color
 
-// Kept only for a phone that used the app before version 14 and never changed its board. A new visitor gets an empty one.
-const FIRST_EXAMS = [
-  { id: 'geo', subject: 'גאוגרפיה', kind: 'עבודה', date: '2026-12-25', note: '', done: false },
-  { id: 'eng', subject: 'אנגלית', kind: 'עבודה', date: '2026-12-30', note: 'פרויקט קטן', done: false },
-  { id: 'moed-b', subject: 'מועדי ב׳', kind: 'מבחן', date: '2027-01-04', note: 'צריך להירשם קודם!', done: false },
-];
-
 // There are only two kinds: an exam, and a work that has to be handed in.
 const isExam = (item) => item.kind === 'מבחן';
 let exams = loadExams();
 let editing = null; // id of the item being edited, or null for a new one
 
 function loadExams() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(EXAMS));
-    const used = localStorage.getItem('liortv.days');
-    let list = Array.isArray(saved) ? saved : [];
-    // Once, on a phone that already used the app: the three exams must be there, on the right dates.
-    const setup = Number(localStorage.getItem(SETUP)) || 0;
-    if (used && setup < 15) {
-      for (const exam of FIRST_EXAMS) {
-        const found = list.find((e) => e.id === exam.id) || list.find((e) => e.subject === exam.subject && e.date === exam.date);
-        list = found ? list.map((e) => (e === found ? { ...e, date: exam.date } : e)) : [...list, exam];
-      }
-    }
-    // Before version 18 a work was called a project or a hand-in. The geography one is a work, whatever was written.
-    list = list.map((e) => (['פרויקט', 'הגשה'].includes(e.kind) || (setup < 18 && e.id === 'geo') ? { ...e, kind: 'עבודה' } : e));
-    localStorage.setItem(EXAMS, JSON.stringify(list));
-    localStorage.setItem(SETUP, '18');
-    return list;
-  } catch { return []; }
+  const saved = read(EXAMS, []);
+  if (!Array.isArray(saved)) return [];
+  // Before version 18 a work was called a project or a hand-in.
+  const list = saved.map((e) => (['פרויקט', 'הגשה'].includes(e.kind) ? { ...e, kind: 'עבודה' } : e));
+  // Even when nothing can be written now, what was read is shown.
+  if (JSON.stringify(list) !== JSON.stringify(saved)) write(EXAMS, list);
+  write(SETUP, 18);
+  return list;
 }
+// The app is open in two places at once: a change there is seen here too, instead of being written over.
+window.addEventListener('storage', (event) => { if (event.key === EXAMS || event.key === null) exams = loadExams(); });
 
 function saveExams(list) {
   try { localStorage.setItem(EXAMS, JSON.stringify(list)); }
@@ -173,8 +158,8 @@ function openExam(exam) {
   $('exam-title').textContent = exam ? 'עריכה' : 'הוספה ללוח';
   $('exam-subject').value = exam ? exam.subject : '';
   $('exam-date').value = exam ? exam.date : '';
-  $('exam-note').value = exam ? exam.note : '';
-  const kind = exam ? exam.kind : 'מבחן';
+  $('exam-note').value = exam?.note || '';
+  const kind = exam && !isExam(exam) ? 'עבודה' : 'מבחן';
   document.querySelectorAll('[name=kind]').forEach((radio) => { radio.checked = radio.value === kind; });
   $('exam-msg').textContent = '';
   $('exam-sheet').showModal();
@@ -186,16 +171,16 @@ $('exam-sheet').addEventListener('click', (event) => { if (event.target === $('e
 
 $('exam-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  const subject = $('exam-subject').value.trim();
+  const subject = cleanName($('exam-subject').value);
   const date = $('exam-date').value;
-  if (!subject || !date) {
-    $('exam-msg').textContent = subject ? 'צריך לבחור תאריך.' : 'צריך לכתוב מקצוע.';
+  if (!hasName(subject) || dateProblem(date)) {
+    $('exam-msg').textContent = hasName(subject) ? dateProblem(date) : 'צריך לכתוב מקצוע.';
     return;
   }
   const values = { subject, date, kind: document.querySelector('[name=kind]:checked').value, note: $('exam-note').value.trim() };
   const list = editing
     ? exams.map((e) => (e.id === editing ? { ...e, ...values } : e))
-    : [...exams, { id: `${Date.now()}`, done: false, ...values }];
+    : [...exams, { id: newId(), done: false, ...values }];
   if (saveExams(list)) $('exam-sheet').close();
   else $('exam-msg').textContent = 'השמירה לא הצליחה.';
 });

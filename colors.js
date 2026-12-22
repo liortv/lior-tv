@@ -97,7 +97,10 @@ function colorsNow(extra) {
   }
   return shared;
 }
-const subjectColor = (subject) => colorsNow(sameName(subject))[sameName(subject)];
+function subjectColor(subject) {
+  const color = colorsNow(sameName(subject))[sameName(subject)];
+  return typeof color === 'string' ? color : '#2563EB'; // a name that can't have a color of its own
+}
 
 // Gives an element the color of a subject. style.css decides what is painted with it.
 function paint(el, subject) {

@@ -135,7 +135,7 @@ function putLesson(subject) {
 $('lesson-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const subject = cleanName($('lesson-text').value);
-  if (!subject) return $('lesson-text').focus();
+  if (!hasName(subject)) return $('lesson-text').focus();
   putLesson(subject === FREE ? '' : subject);
 });
 $('day-row').addEventListener('click', () => go('schedule'));
@@ -215,8 +215,8 @@ $('note-form').addEventListener('submit', (event) => {
   const subject = cleanName($('note-subject').value);
   const date = $('note-date').value;
   const text = $('note-text').value.trim();
-  if (!subject || !date || !text) {
-    $('note-msg').textContent = !subject ? 'צריך לכתוב מקצוע.' : !date ? 'צריך לבחור תאריך.' : 'צריך לכתוב סיכום.';
+  if (!hasName(subject) || dateProblem(date) || !text) {
+    $('note-msg').textContent = !hasName(subject) ? 'צריך לכתוב מקצוע.' : dateProblem(date) ? dateProblem(date) : 'צריך לכתוב סיכום.';
     return;
   }
   const note = { id: editingNote.id || newId(), subject, date, text };
@@ -333,8 +333,8 @@ $('goal-form').addEventListener('submit', (event) => {
   const subject = cleanName($('goal-subject').value);
   const typed = $('goal-score').value.trim().replace(',', '.');
   const goal = Number(typed);
-  if (!subject || !/^\d+(\.\d+)?$/.test(typed) || goal < 1 || goal > 100) {
-    $('goal-msg').textContent = subject ? 'צריך לכתוב ממוצע בין 1 ל-100.' : 'צריך לכתוב מקצוע.';
+  if (!hasName(subject) || !/^\d+(\.\d+)?$/.test(typed) || goal < 1 || goal > 100) {
+    $('goal-msg').textContent = hasName(subject) ? 'צריך לכתוב ממוצע בין 1 ל-100.' : 'צריך לכתוב מקצוע.';
     return;
   }
   const goals = read(GOALS, {});

@@ -31,7 +31,7 @@ const watcher = {
     if (!this.settings().on || !this.settings().key) return;
     const day = new Date().toDateString();
     const before = this.read(REPORTED, {});
-    const list = before.day === day ? before.list : [];
+    const list = before.day === day && Array.isArray(before.list) ? before.list : [];
     const text = `${what}${where ? `\n${where}` : ''}`;
     if (list.includes(text) || list.length >= 5) return; // the same thing once a day, and never a flood
     this.write(REPORTED, { day, list: [...list, text] });
@@ -41,7 +41,7 @@ const watcher = {
   },
   async sendWaiting() {
     const waiting = this.read(UNSENT, []);
-    if (!waiting.length || !this.settings().on || !this.settings().key) return;
+    if (!Array.isArray(waiting) || !waiting.length || !this.settings().on || !this.settings().key) return;
     localStorage.removeItem(UNSENT);
     const failed = [];
     for (const message of waiting) if (!await this.send(message)) failed.push(message);
@@ -64,6 +64,11 @@ window.addEventListener('error', (event) => {
   if (!event.filename?.startsWith(location.origin)) return; // not from this app
   watcher.report(`שגיאה: ${watcher.clean(event.message)}`, `${event.filename.split('/').pop().split('?')[0]}:${event.lineno}`);
 }, true);
+// An error that was caught, so that the rest of the app goes on. It is reported like any other.
+function reportCaught(error) {
+  console.error(error);
+  watcher.report(`שגיאה: ${watcher.clean(`${error?.name}: ${error?.message}`)}`, String(error?.stack || '').match(/([\w-]+\.js)[^:\s]*:(\d+)/)?.slice(1, 3).join(':'));
+}
 window.addEventListener('unhandledrejection', ({ reason }) => {
   const stack = reason?.stack || '';
   if (!stack.includes(location.origin) || /load failed|fetch|network|abort|not ?allowed/i.test(`${reason.name} ${reason.message}`)) return;

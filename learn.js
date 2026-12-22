@@ -99,7 +99,7 @@ function openDone() {
 $('done-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const other = cleanName($('done-other').value);
-  if (other) doneSubjects.set(sameName(other), other);
+  if (hasName(other)) doneSubjects.set(sameName(other), other);
   // A part that was finished also means that its subject was learned today.
   doneParts.forEach((id) => {
     const { subject } = exams.find((exam) => exam.id === id) || {};

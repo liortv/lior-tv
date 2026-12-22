@@ -13,10 +13,11 @@
 }
 :root {
   --text: #F4F4F8;
-  --dim: #E0DEEE;
+  --dim: #ECEAF6;
   --line: rgb(255 255 255 / .16);
   --faint: rgb(255 255 255 / .13);
   --glass: rgb(255 255 255 / .1);
+  --under: rgb(8 5 20 / .24); /* under the glass, so that the writing on it is easy to read everywhere */
   --edge: rgb(255 255 255 / .24);
   --gleam: rgb(255 255 255 / .28);
   --shine: linear-gradient(160deg, rgb(255 255 255 / .2), rgb(255 255 255 / .03) 42%, transparent 60%);
@@ -32,6 +33,7 @@
   --line: rgb(60 40 110 / .16);
   --faint: rgb(60 40 110 / .1);
   --glass: rgb(255 255 255 / .55);
+  --under: transparent;
   --edge: rgb(60 40 110 / .2);
   --gleam: rgb(255 255 255 / .9);
   --shine: linear-gradient(160deg, rgb(255 255 255 / .65), rgb(255 255 255 / .12) 45%, transparent 65%);
@@ -82,12 +84,12 @@ button { position: relative; overflow: hidden; font: inherit; color: inherit; bo
   background: linear-gradient(color-mix(in srgb, var(--strong1) 88%, transparent), color-mix(in srgb, var(--strong1) 72%, transparent) 52%, transparent);
 }
 .glass, #streak, #gear, .chips button, header button, .primary, .card-buttons button {
-  background: var(--shine), var(--button, var(--glass));
+  background: var(--shine), linear-gradient(var(--button, var(--glass)) 0 100%), var(--under);
   border: 1px solid var(--edge);
   box-shadow: inset 0 1px 0 var(--gleam), 0 10px 30px var(--shadow);
 }
 /* Cards that are not buttons keep the clear glass. No blur here: the background is soft anyway, and it moves. */
-.glass:not(button) { background: var(--shine), var(--glass); }
+.glass:not(button) { background: var(--shine), linear-gradient(var(--glass) 0 100%), var(--under); }
 button, fieldset span { transition: transform .35s cubic-bezier(.3, 1.9, .5, 1), filter .2s; }
 button:active, fieldset label:active span { filter: brightness(1.2); transition-duration: .1s; }
 /* The bubble that spreads from the finger, in a layer that is cut at the button's edges and takes no room. */
@@ -148,7 +150,7 @@ button:active, fieldset label:active span { filter: brightness(1.2); transition-
 .soon { background: var(--shine), rgb(255 60 95 / .26); border-color: rgb(255 125 145 / .75); }
 .soon .left { background: #D3274A; color: #fff; }
 .done h3 { text-decoration: line-through; }
-.done { opacity: .72; }
+.done { opacity: .85; }
 .card-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 16px; }
 .card-buttons button { min-height: 50px; padding: 5px 6px; border-radius: 14px; font-size: 15px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
@@ -439,7 +441,7 @@ textarea.short { min-height: 78px; margin-bottom: 12px; }
 #color-title { display: flex; align-items: center; gap: 8px; }
 #color-circles { grid-template-columns: repeat(6, 1fr); gap: 6px 2px; margin-bottom: 8px; }
 #color-circles .swatch { min-height: 74px; }
-#color-circles .swatch-name { max-width: 100%; min-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+#color-circles .swatch-name { max-width: 100%; min-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .quiet { min-height: 52px; padding: 7px 12px; border-radius: 16px; background: var(--glass); border: 1px solid var(--edge); }
 
@@ -483,17 +485,17 @@ textarea.short { min-height: 78px; margin-bottom: 12px; }
 .goal-bar u { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-inline-start: -4px; border-radius: 2px; background: var(--text); }
 
 /* ---------- the line under every button ---------- */
-[data-tip]:not([data-tip=""])::after { content: attr(data-tip); display: block; margin-top: 1px; font-size: 12px; font-weight: 400; line-height: 1.25; opacity: .88; white-space: normal; }
+[data-tip]:not([data-tip=""])::after { content: attr(data-tip); display: block; margin-top: 1px; font-size: 13px; font-weight: 400; line-height: 1.25; white-space: normal; }
 :is(ul, ol, div)[data-tip]::after { grid-column: 1 / -1; flex-basis: 100%; margin-top: 6px; font-size: 13px; color: var(--dim); opacity: 1; }
 .tip { display: block; margin-top: 6px; color: var(--dim); font-size: 13px; }
 .chips[data-tip] { flex-wrap: wrap; }
 ul:empty::after { display: none !important; }
-header button[data-tip]::after { font-size: 11px !important; line-height: 1 !important; margin: 0 !important; }
+header button[data-tip]::after { font-size: 12px !important; line-height: 1 !important; margin: 0 !important; }
 .actions button { flex-direction: column; gap: 1px; width: 46px; }
 #back { display: grid; grid-template-columns: auto auto; align-content: center; line-height: 1.2; text-align: start; }
 #back::after { grid-column: 1 / -1; text-align: center; }
 #streak, #gear { overflow: visible; }
-#streak::after, #gear::after { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); margin: 0; font-size: 11px !important; white-space: nowrap !important; }
+#streak::after, #gear::after { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); margin: 0; font-size: 12px !important; white-space: nowrap !important; }
 .card-buttons:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
 .check-head, .cards-link { flex-wrap: wrap; }
 .check-head::after, .cards-link::after { flex-basis: 100%; margin-top: -4px !important; padding-bottom: 6px; color: var(--dim); }
@@ -645,7 +647,7 @@ a.quiet { color: var(--text); text-decoration: none; }
 
 .badges { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .badges > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-.badge { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px; border-radius: 24px; text-align: center; background: var(--shine), var(--glass); border: 1px solid var(--edge); }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px; border-radius: 24px; text-align: center; background: var(--shine), linear-gradient(var(--glass) 0 100%), var(--under); border: 1px solid var(--edge); }
 .sticker { display: grid; place-items: center; width: 78px; height: 78px; margin-bottom: 6px; border-radius: 50%; color: #fff; background: linear-gradient(150deg, rgb(255 255 255 / .22), transparent 50%), var(--b); border: 4px solid #fff; box-shadow: 0 6px 16px var(--shadow); transform: rotate(-6deg); }
 .badge:nth-child(even) .sticker { transform: rotate(5deg); }
 .sticker svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

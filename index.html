@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script src="start.js?v=22"></script>
+  <!-- Only the app's own files may run, and information may go only to the two free services. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://abacus.jasoncameron.dev https://api.web3forms.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <script src="start.js?v=23"></script>
   <title>Lior TV</title>
   <meta name="robots" content="noindex, nofollow, noarchive, noimageindex"> <!-- keeps the site out of search engines -->
   <meta name="theme-color" content="#1B1436">
@@ -14,9 +16,10 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=22">
-  <script src="watch.js?v=22"></script>
-  <script src="theme.js?v=22"></script>
+  <link rel="stylesheet" href="style.css?v=23">
+  <script src="watch.js?v=23"></script>
+  <script src="mend.js?v=23"></script>
+  <script src="theme.js?v=23"></script>
 </head>
 <body data-screen="home">
   <div id="safe"></div>
@@ -130,7 +133,7 @@
     <section id="requests" class="screen">
       <form id="request-form" novalidate>
         <label for="request-text">מה לתקן או להוסיף באפליקציה?</label>
-        <textarea id="request-text" rows="3" maxlength="1000" placeholder="למשל: להגדיל את הכתב בלוח המבחנים"></textarea>
+        <textarea id="request-text" rows="3" maxlength="3000" placeholder="למשל: להגדיל את הכתב בלוח המבחנים"></textarea>
         <button class="primary" type="submit">שמירת הבקשה</button>
       </form>
       <button id="request-copy" type="button" hidden></button>
@@ -185,7 +188,7 @@
         <h3>פעם אחת צריך לחבר</h3>
         <ol class="steps">
           <li>פתח את Web3Forms, שירות חינמי. כתוב שם את המייל שלך ואשר אותו.
-            <a id="alerts-app" class="quiet" href="https://app.web3forms.com/onboarding/create" target="_blank" rel="noopener">פתיחת Web3Forms</a></li>
+            <a id="alerts-app" class="quiet" href="https://app.web3forms.com/onboarding/create" target="_blank" rel="noopener noreferrer">פתיחת Web3Forms</a></li>
           <li>תקבל מפתח (Access Key): שורה ארוכה של אותיות ומספרים. העתק אותו.</li>
           <li><label for="alerts-key">הדבק כאן את המפתח:</label>
             <input id="alerts-key" type="text" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -270,7 +273,7 @@
       <label for="homework-subject">מקצוע</label>
       <input id="homework-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
       <label for="homework-text">מה צריך לעשות?</label>
-      <input id="homework-text" type="text" autocomplete="off" maxlength="160">
+      <input id="homework-text" type="text" autocomplete="off" maxlength="300">
       <label for="homework-date">עד מתי?</label>
       <input id="homework-date" type="date">
       <p id="homework-msg" class="form-msg" role="alert"></p>
@@ -303,9 +306,9 @@
     <form id="card-form" novalidate>
       <h1 id="card-title" tabindex="-1" autofocus></h1>
       <label for="card-q">שאלה</label>
-      <textarea id="card-q" class="short" rows="2" dir="auto" maxlength="300"></textarea>
+      <textarea id="card-q" class="short" rows="2" dir="auto" maxlength="500"></textarea>
       <label for="card-a">תשובה</label>
-      <textarea id="card-a" class="short" rows="2" dir="auto" maxlength="300"></textarea>
+      <textarea id="card-a" class="short" rows="2" dir="auto" maxlength="500"></textarea>
       <p id="card-msg" class="form-msg" role="alert"></p>
       <button class="primary" type="submit">שמירה</button>
       <button id="card-close" class="plain" type="button">סגירה</button>
@@ -344,7 +347,7 @@
       <label for="note-date">תאריך השיעור</label>
       <input id="note-date" type="date">
       <label for="note-text">מה למדנו?</label>
-      <textarea id="note-text" rows="7" dir="auto" maxlength="5000"></textarea>
+      <textarea id="note-text" rows="7" dir="auto" maxlength="20000"></textarea>
       <p id="note-msg" class="form-msg" role="alert"></p>
       <button class="primary" type="submit">שמירה</button>
       <button id="note-close" class="plain" type="button">סגירה</button>
@@ -450,25 +453,25 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <script src="base.js?v=22"></script>
-  <script src="exams.js?v=22"></script>
-  <script src="requests.js?v=22"></script>
-  <script src="streak.js?v=22"></script>
-  <script src="study.js?v=22"></script>
-  <script src="school.js?v=22"></script>
-  <script src="planner.js?v=22"></script>
-  <script src="colors.js?v=22"></script>
-  <script src="cards.js?v=22"></script>
-  <script src="lock.js?v=22"></script>
-  <script src="learn.js?v=22"></script>
-  <script src="coach.js?v=22"></script>
-  <script src="plan.js?v=22"></script>
-  <script src="notebook.js?v=22"></script>
-  <script src="rewards.js?v=22"></script>
-  <script src="visits.js?v=22"></script>
-  <script src="backup.js?v=22"></script>
-  <script src="versions.js?v=22"></script>
-  <script src="tips.js?v=22"></script>
-  <script src="home.js?v=22"></script>
+  <script src="base.js?v=23"></script>
+  <script src="exams.js?v=23"></script>
+  <script src="requests.js?v=23"></script>
+  <script src="streak.js?v=23"></script>
+  <script src="study.js?v=23"></script>
+  <script src="school.js?v=23"></script>
+  <script src="planner.js?v=23"></script>
+  <script src="colors.js?v=23"></script>
+  <script src="cards.js?v=23"></script>
+  <script src="lock.js?v=23"></script>
+  <script src="learn.js?v=23"></script>
+  <script src="coach.js?v=23"></script>
+  <script src="plan.js?v=23"></script>
+  <script src="notebook.js?v=23"></script>
+  <script src="rewards.js?v=23"></script>
+  <script src="visits.js?v=23"></script>
+  <script src="backup.js?v=23"></script>
+  <script src="versions.js?v=23"></script>
+  <script src="tips.js?v=23"></script>
+  <script src="home.js?v=23"></script>
 </body>
 </html>

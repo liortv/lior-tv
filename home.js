@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 22;
+const VERSION = 23;
 
 // The screens of buttons. The home screen has only a few, and each opens a screen with everything that belongs to it.
 // Something new goes into one of the inner lists. It needs a line here and a <section class="screen"> with the same id in index.html.
@@ -75,10 +75,7 @@ function renderMenu(screen) {
 
 function renderHome() {
   visit();
-  renderStreak();
-  renderToday();
-  celebrate();
-  renderMenu('home');
+  [renderStreak, renderToday, celebrate, () => renderMenu('home')].forEach(safely);
   $('version').textContent = `גרסה ${VERSION}`;
 }
 
@@ -105,6 +102,12 @@ function display(screen, back = false) {
   document.querySelectorAll('.screen').forEach((section) => section.classList.toggle('open', section.id === screen));
   $('title').textContent = TITLES[screen] || '';
   $('back-text').textContent = trail.length > 1 ? 'חזרה' : 'בית';
+  if (!safely(() => drawScreen(screen))) toast('משהו השתבש במסך הזה. המידע שלך שמור.');
+  keepAwake();
+  if (before !== screen) glide(before, screen, back);
+  watcher.mark();
+}
+function drawScreen(screen) {
   if (screen === 'home') renderHome();
   else if (MENUS[screen]) renderMenu(screen);
   if (screen === 'quiz') renderQuiz();
@@ -127,9 +130,6 @@ function display(screen, back = false) {
   if (screen === 'cards') renderCards();
   if (screen === 'requests') renderRequests();
   if (screen === 'study') renderStudy();
-  keepAwake();
-  if (before !== screen) glide(before, screen, back);
-  watcher.mark();
 }
 
 // The screen changes at once, without waiting for the browser's history.
@@ -219,3 +219,4 @@ setTimeout(() => sweepPhotos().catch(() => {}), 5000);
 history.replaceState({ depth: 0 }, '');
 fitScreen();
 display('home');
+if (mended.length && !locked()) toast('חלק ממה ששמור היה פגום. תיקנתי, ושמרתי בצד עותק של המקור.');

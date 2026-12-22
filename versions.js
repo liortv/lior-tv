@@ -3,6 +3,7 @@
 // All the versions, the newest first. Each one except the newest is kept as a file of its own: v21.html and so on.
 // They all use the same saved data, so changing between them never moves or deletes anything.
 const VERSIONS = [
+  { v: 23, date: '2026-12-23', text: 'בדיקת אבטחה, כתב ברור יותר, והגנה מפני מידע פגום או טקסט ארוך מדי.' },
   { v: 22, date: '2026-12-23', text: 'מסך גרסאות: אפשר לעבור לגרסה קודמת ולחזור.' },
   { v: 21, date: '2026-12-23', text: 'תוכנית לימוד, חזרה של דקה, מילון, תמונות מהלוח וספירת ימי חופש.' },
   { v: 20, date: '2026-12-23', text: 'הסרטונים ירדו. נוספו תגים, מטרה שבועית, גרף ציונים ומידע על החגים.' },

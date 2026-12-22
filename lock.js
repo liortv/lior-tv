@@ -18,8 +18,13 @@ async function savePass(text) {
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   return write(PASS, { salt, hash: await scramble(text, salt) }) && write(PASS_OK, true);
 }
-async function rightPass(text) {
+// A saved mark that is broken can never match, so it counts as no password at all.
+function savedPass() {
   const saved = read(PASS, null);
+  return typeof saved?.salt === 'string' && typeof saved.hash === 'string' ? saved : null;
+}
+async function rightPass(text) {
+  const saved = savedPass();
   return Boolean(saved) && (await scramble(text, saved.salt)) === saved.hash;
 }
 function newPassProblem(first, second) {
@@ -36,7 +41,7 @@ function unlock() {
   celebrate();
 }
 function showLock() {
-  const fresh = !read(PASS, null);
+  const fresh = !savedPass();
   document.querySelector('main').inert = true;
   $('lock').hidden = false;
   $('lock-title').textContent = fresh ? 'בחר סיסמה' : 'מה הסיסמה?';
@@ -60,7 +65,7 @@ function onSubmit(form, message, action) {
 
 onSubmit('lock-form', 'lock-msg', async () => {
   const text = $('lock-pass').value;
-  if (read(PASS, null)) {
+  if (savedPass()) {
     if (!(await rightPass(text))) return 'הסיסמה לא נכונה.';
     write(PASS_OK, true);
   } else {

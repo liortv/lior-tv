@@ -202,8 +202,8 @@ $('grade-form').addEventListener('submit', (event) => {
   const date = $('grade-date').value;
   const typed = $('grade-score').value.trim().replace(',', '.');
   const score = Number(typed);
-  if (!subject || !date || !/^\d+(\.\d+)?$/.test(typed) || score > 100) {
-    $('grade-msg').textContent = !subject ? 'צריך לכתוב מקצוע.' : !date ? 'צריך לבחור תאריך.' : 'צריך לכתוב ציון בין 0 ל-100.';
+  if (!hasName(subject) || dateProblem(date) || !/^\d+(\.\d+)?$/.test(typed) || score > 100) {
+    $('grade-msg').textContent = !hasName(subject) ? 'צריך לכתוב מקצוע.' : dateProblem(date) ? dateProblem(date) : 'צריך לכתוב ציון בין 0 ל-100.';
     return;
   }
   const grade = { ...editingGrade, id: editingGrade.id || newId(), subject, date, score };
@@ -304,8 +304,8 @@ $('homework-form').addEventListener('submit', (event) => {
   const subject = cleanName($('homework-subject').value);
   const text = $('homework-text').value.trim();
   const date = $('homework-date').value;
-  if (!subject || !text || !date) {
-    $('homework-msg').textContent = !subject ? 'צריך לכתוב מקצוע.' : !text ? 'צריך לכתוב מה לעשות.' : 'צריך לבחור עד מתי.';
+  if (!hasName(subject) || !text || dateProblem(date)) {
+    $('homework-msg').textContent = !hasName(subject) ? 'צריך לכתוב מקצוע.' : !text ? 'צריך לכתוב מה לעשות.' : !date ? 'צריך לבחור עד מתי.' : dateProblem(date);
     return;
   }
   const work = { done: false, ...editingWork, id: editingWork.id || newId(), subject, text, date };

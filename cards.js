@@ -224,22 +224,26 @@ $('card-add').addEventListener('click', () => openCard());
 /* ---------- many cards at once ---------- */
 
 // "question - answer". A dash with spaces around it wins, so 3-5 or תל-אביב stay whole.
+const CARD_MOST = 500; // the longest question or answer
 function readCards(text) {
   const cards = [];
   const unclear = [];
+  const long = [];
   text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').split(/\r?\n/).forEach((raw) => {
     const line = raw.trim().replace(/^(?:[-*•–—]\s+|\d+[.)]\s+)/, '');
     if (!line) return;
     const match = line.match(/^(.+?)\s+[-–—־]+\s+(.+)$/) || line.match(/^([^\t]+)\t+(.+)$/) || line.match(/^(.+?)\s*[-–—]\s*(.+)$/);
-    if (match) cards.push({ q: match[1].trim(), a: match[2].trim() });
+    if (match && Math.max(match[1].length, match[2].length) > CARD_MOST) long.push(line);
+    else if (match) cards.push({ q: match[1].trim(), a: match[2].trim() });
     else unclear.push(line);
   });
-  return { cards, unclear };
+  return { cards, unclear, long };
 }
 function previewPaste() {
-  const { cards, unclear } = readCards($('paste-text').value);
+  const { cards, unclear, long } = readCards($('paste-text').value);
+  const tooLong = !long.length ? '' : `${long.length === 1 ? 'שורה אחת ארוכה' : `${long.length} שורות ארוכות`} מדי: עד ${CARD_MOST} תווים בכל צד.`;
   const bad = !unclear.length ? '' : unclear.length === 1 ? 'בשורה אחת חסר מקף.' : `ב-${unclear.length} שורות חסר מקף.`;
-  $('paste-found').textContent = [cards.length ? `מצאתי ${cardsText(cards.length)}.` : '', bad].filter(Boolean).join(' ');
+  $('paste-found').textContent = [cards.length ? `מצאתי ${cardsText(cards.length)}.` : '', bad, tooLong].filter(Boolean).join(' ');
 }
 $('paste-open').addEventListener('click', () => {
   $('paste-text').value = '';
@@ -259,9 +263,10 @@ $('paste-read').addEventListener('click', async () => {
 });
 $('paste-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  const { cards, unclear } = readCards($('paste-text').value);
+  const { cards, unclear, long } = readCards($('paste-text').value);
+  const left = [...unclear, ...long];
   if (!cards.length) {
-    $('paste-msg').textContent = 'כל שורה צריכה להיות בצורה: שאלה - תשובה';
+    $('paste-msg').textContent = long.length ? 'השורות ארוכות מדי. אפשר לקצר אותן או לחלק לכמה כרטיסיות.' : 'כל שורה צריכה להיות בצורה: שאלה - תשובה';
     return;
   }
   const have = new Set(cardsOf(deck).map((card) => `${card.q}\n${card.a}`));
@@ -273,14 +278,14 @@ $('paste-form').addEventListener('submit', (event) => {
   refreshCards();
   const same = cards.length - fresh.length;
   const text = `${fresh.length ? `נוספו: ${cardsText(fresh.length)}.` : 'לא נוסף כלום.'}${same ? ` כבר היו: ${same}.` : ''}`;
-  if (!unclear.length) {
+  if (!left.length) {
     $('paste-sheet').close();
     toast(text);
     return;
   }
   // What wasn't understood stays in the box, to be fixed.
-  $('paste-text').value = unclear.join('\n');
+  $('paste-text').value = left.join('\n');
   previewPaste();
-  $('paste-msg').textContent = `${text} השורות שנשארו כאן צריכות מקף בין השאלה לתשובה.`;
+  $('paste-msg').textContent = `${text} השורות שנשארו כאן צריכות תיקון: מקף בין השאלה לתשובה, או טקסט קצר יותר.`;
 });
 wireSheet('paste');

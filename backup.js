@@ -77,6 +77,7 @@ function readBackup(text) {
   let file;
   try { file = JSON.parse(text); } catch { return null; }
   if (file?.app !== 'Lior TV' || typeof file.data !== 'object' || !file.data) return null;
+  // Only a color, a text or a number may come from a file. What is wrong inside is repaired by mend.js when the app opens again.
   const data = Object.entries(file.data).filter(([key, value]) => {
     if (!key.startsWith('liortv.') || NOT_SAVED.includes(key) || typeof value !== 'string') return false;
     try { JSON.parse(value); return true; } catch { return false; }
@@ -108,7 +109,7 @@ $('restore-file').addEventListener('change', async () => {
   restoring = found;
   const size = (key) => { const list = JSON.parse(found.data.find(([name]) => name === key)?.[1] || '[]'); return Array.isArray(list) ? list : []; };
   const boards = size(EXAMS);
-  const cards = boards.reduce((sum, exam) => sum + (exam.cards?.length || 0), 0);
+  const cards = boards.reduce((sum, exam) => sum + (exam?.cards?.length || 0), 0);
   $('restore-text').textContent = `${found.at ? `הגיבוי נעשה ב-${dayText(found.at)}. ` : ''}יש בו: מבחנים ${boards.length}, ציונים ${size(GRADES).length}, שיעורי בית ${size(HOMEWORK).length}, כרטיסיות ${cards}, סיכומים ${size(NOTES).length}, מושגים ${size(TERMS).length}, תמונות ${found.photos.length}.`;
   $('restore-sheet').showModal();
 });
@@ -116,7 +117,7 @@ $('restore-go').addEventListener('click', async () => {
   if (!restoring) return;
   const { data, photos } = restoring;
   restoring = null; // a second tap does nothing
-  const failed = () => { $('restore-sheet').close(); toast('אין מספיק מקום בטלפון. שום דבר לא השתנה.'); };
+  const failed = () => { $('restore-sheet').close(); toast('השחזור לא הצליח: הקובץ פגום או שאין מקום בטלפון. המידע שלך לא השתנה.'); };
   // The pictures first: until the list itself is replaced, nothing that is seen in the app has changed.
   try { await restorePhotos(photos); } catch { return failed(); }
   if (!data.some(([key]) => key === PHOTOS)) data.push([PHOTOS, '[]']); // a backup from before the pictures

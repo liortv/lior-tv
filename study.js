@@ -181,19 +181,11 @@ function renderToday() {
   $('next-exam').replaceChildren(...(exam
     ? [make('span', '', isExam(exam) ? 'המבחן הכי קרוב:' : 'העבודה הכי קרובה:'), subjectName('b', exam.subject), make('span', '', leftText(daysLeft(exam.date)))]
     : [make('span', '', 'אין מבחנים קרובים')]));
-  renderBanners();
-  renderWeekCard();
-  renderDone();
-  renderBackup();
-  renderDay();
-  renderHolidayRow();
-  renderDaily();
+  [renderBanners, renderWeekCard, renderDone, renderBackup, renderDay, renderHolidayRow, renderDaily].forEach(safely);
   const parts = exam?.parts || [];
   const text = fillBar($('next-bar'), parts);
   $('next-done').textContent = parts.length ? text : '';
-  renderStudyStreak();
-  renderTarget();
-  showTime();
+  [renderStudyStreak, renderTarget, showTime].forEach(safely);
 }
 
 // The day before an exam, and on the day itself.

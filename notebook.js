@@ -72,8 +72,8 @@ $('term-form').addEventListener('submit', (event) => {
   const subject = cleanName($('term-subject').value);
   const word = cleanName($('term-word').value);
   const text = $('term-text').value.trim();
-  if (!subject || !word || !text) {
-    $('term-msg').textContent = !subject ? 'צריך לכתוב מקצוע.' : !word ? 'צריך לכתוב מילה.' : 'צריך לכתוב הסבר.';
+  if (!hasName(subject) || !word || !text) {
+    $('term-msg').textContent = !hasName(subject) ? 'צריך לכתוב מקצוע.' : !word ? 'צריך לכתוב מילה.' : 'צריך לכתוב הסבר.';
     return;
   }
   const list = loadList(TERMS);
@@ -200,7 +200,7 @@ $('photo-preview').addEventListener('load', () => URL.revokeObjectURL($('photo-p
 onSubmit('photo-form', 'photo-msg', async () => {
   const subject = cleanName($('photo-subject').value);
   const date = $('photo-date').value;
-  if (!subject || !date) return subject ? 'צריך לבחור תאריך.' : 'צריך לכתוב מקצוע.';
+  if (!hasName(subject) || dateProblem(date)) return hasName(subject) ? dateProblem(date) : 'צריך לכתוב מקצוע.';
   const text = $('photo-text').value.trim();
   if (editingPhoto) {
     const { id } = editingPhoto;

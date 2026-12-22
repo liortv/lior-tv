@@ -37,6 +37,8 @@ const PAIRS = [
 
 let look = { bg: 'original', accent: 'original', still: false };
 try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK)) }; } catch { /* the original colors */ }
+if (!Object.hasOwn(BACKGROUNDS, look.bg)) look.bg = 'original';
+if (!Object.hasOwn(ACCENTS, look.accent)) look.accent = 'original';
 
 function applyLook() {
   const bg = BACKGROUNDS[look.bg] || BACKGROUNDS.original;
