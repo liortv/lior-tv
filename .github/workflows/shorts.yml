@@ -17,7 +17,7 @@ jobs:
       - name: Collect
         run: |
           python3 - <<'EOF'
-          import pathlib, re, time, urllib.request
+          import html, pathlib, re, time, urllib.request
 
           TABS = {
               'israel_bidur': ['UCOLazqXMJrjGVWW1vLmylsw'],
@@ -27,6 +27,12 @@ jobs:
               'c14': ['UCKEImtWikw9usC1pl_9m1nQ'],
           }
 
+          def line(entry):
+              # link | time | title
+              find = lambda tag: re.search(rf'<{tag}>(.*?)</{tag}>', entry, re.S).group(1).strip()
+              title = re.sub(r'[\s|]+', ' ', html.unescape(find('title'))).strip()
+              return f"https://www.youtube.com/shorts/{find('yt:videoId')} | {find('published')[:16]}Z | {title}"
+
           def newest(channel):
               # UUSH + the channel's id is YouTube's list of its Shorts.
               url = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH' + channel[2:]
@@ -34,7 +40,7 @@ jobs:
                   try:
                       with urllib.request.urlopen(url, timeout=20) as page:
                           xml = page.read().decode('utf-8')
-                      return re.findall(r'<yt:videoId>([\w-]{11})</yt:videoId>', xml)
+                      return [line(entry) for entry in re.findall(r'<entry>(.*?)</entry>', xml, re.S)]
                   except Exception as error:
                       print(channel, error)
                       time.sleep(5)
@@ -43,24 +49,24 @@ jobs:
           file = pathlib.Path('shorts.txt')
           old, tab = {}, None
           if file.exists():
-              for line in file.read_text('utf-8').splitlines():
-                  if line.startswith('['):
-                      tab = line.strip('[] ')
+              for row in file.read_text('utf-8').splitlines():
+                  if row.startswith('['):
+                      tab = row.strip('[] ')
                       old[tab] = []
-                  elif tab and line.startswith('http'):
-                      old[tab].append(line)
+                  elif tab and row.startswith('http') and ' | ' in row:
+                      old[tab].append(row)
 
           lines = ['# Written by the "Update shorts" action. Changes made here by hand are overwritten.']
           failed = []
           for tab, channels in TABS.items():
               lists = [newest(channel) for channel in channels]
-              if all(lists):
-                  size = 15 // len(lists) + 1
-                  turns = [ids[i] for i in range(size) for ids in lists if i < len(ids)]
-                  links = ['https://www.youtube.com/shorts/' + id for id in dict.fromkeys(turns)]
-              else:
+              if not any(lists):
                   failed.append(tab)
-                  links = old.get(tab, [])  # keep what was there
+              # Older ones stay too, up to 60 in a tab. The newest title of each video wins.
+              rows = {}
+              for row in [*sum(lists, []), *old.get(tab, [])]:
+                  rows.setdefault(row.split(' | ')[0], row)
+              links = sorted(rows.values(), key=lambda row: row.split(' | ')[1], reverse=True)[:60]
               print(tab, len(links))
               lines += ['', f'[{tab}]', *links]
           file.write_text('\n'.join(lines) + '\n', 'utf-8')
