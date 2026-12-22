@@ -12,6 +12,7 @@ let current = -1;
 let soundOn = false;
 let userPaused = false;
 let soundTimer = 0;
+let readyTimer = 0;
 
 /* ---------- links ---------- */
 
@@ -93,7 +94,8 @@ function build(startId) {
 function mount(slide) {
   if (slide.frame) return;
   const frame = document.createElement('iframe');
-  const options = 'controls=1&fullscreen_button=0&timestamp=0&play_button=0&loop=1&rel=0&muted=1&description=0&music_info=0&native_context_menu=0';
+  // Without autoplay=1 the player shows a still picture and ignores commands until it is touched.
+  const options = 'autoplay=1&controls=1&fullscreen_button=0&timestamp=0&play_button=0&loop=1&rel=0&muted=1&description=0&music_info=0&native_context_menu=0';
   frame.src = `${PLAYER}/player/v1/${slide.video.id}?${options}`;
   frame.allow = 'autoplay; encrypted-media; fullscreen';
   frame.title = 'סרטון טיקטוק';
@@ -125,6 +127,11 @@ function show(index) {
   current = index;
   userPaused = false;
   clearTimeout(soundTimer);
+  clearTimeout(readyTimer);
+  readyTimer = setTimeout(() => {
+    const slide = slides[index];
+    if (index === current && slide && !slide.ready && !slide.el.querySelector('.notice')) slide.el.classList.add('direct');
+  }, 6000);
   slides.forEach((slide, i) => {
     if (Math.abs(i - index) > 1) return unmount(slide);
     if (i === index && slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
@@ -162,6 +169,7 @@ window.addEventListener('message', (event) => {
 
   if (data.type === 'onPlayerReady') {
     slide.ready = true;
+    slide.el.classList.remove('direct');
     if (isCurrent) start(slide); else send(slide, 'mute');
   } else if (data.type === 'onStateChange') {
     slide.state = data.value;
