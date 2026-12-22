@@ -1,0 +1,78 @@
+# Every 3 hours: collects the newest YouTube Shorts of the ready-made tabs into shorts.txt.
+# Free, uses only YouTube's public feeds, and needs no key or password.
+name: Update shorts
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: shorts
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, time, urllib.request
+
+          TABS = {
+              'israel_bidur': ['UCOLazqXMJrjGVWW1vLmylsw'],
+              'n12': ['UCr2-QsbpVwSd_ksP3gh3ciQ'],
+              'kan11': ['UCKqFqiCe1dCUxRe0_YNZ6gg', 'UC_HwfTAcjBESKZRJq6BTCpg'],
+              'news13': ['UCvQmPpU20hw1Trss_CVwaew'],
+              'c14': ['UCKEImtWikw9usC1pl_9m1nQ'],
+          }
+
+          def newest(channel):
+              # UUSH + the channel's id is YouTube's list of its Shorts.
+              url = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH' + channel[2:]
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(url, timeout=20) as page:
+                          xml = page.read().decode('utf-8')
+                      return re.findall(r'<yt:videoId>([\w-]{11})</yt:videoId>', xml)
+                  except Exception as error:
+                      print(channel, error)
+                      time.sleep(5)
+              return []
+
+          file = pathlib.Path('shorts.txt')
+          old, tab = {}, None
+          if file.exists():
+              for line in file.read_text('utf-8').splitlines():
+                  if line.startswith('['):
+                      tab = line.strip('[] ')
+                      old[tab] = []
+                  elif tab and line.startswith('http'):
+                      old[tab].append(line)
+
+          lines = ['# Written by the "Update shorts" action. Changes made here by hand are overwritten.']
+          failed = []
+          for tab, channels in TABS.items():
+              lists = [newest(channel) for channel in channels]
+              if all(lists):
+                  size = 15 // len(lists) + 1
+                  turns = [ids[i] for i in range(size) for ids in lists if i < len(ids)]
+                  links = ['https://www.youtube.com/shorts/' + id for id in dict.fromkeys(turns)]
+              else:
+                  failed.append(tab)
+                  links = old.get(tab, [])  # keep what was there
+              print(tab, len(links))
+              lines += ['', f'[{tab}]', *links]
+          file.write_text('\n'.join(lines) + '\n', 'utf-8')
+          if len(failed) == len(TABS):
+              raise SystemExit('YouTube did not answer for any channel')
+          EOF
+      - name: Save
+        run: |
+          git add shorts.txt
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update shorts'
+          git pull --rebase
+          git push
