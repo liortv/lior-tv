@@ -10,17 +10,32 @@ const NOT_SAVED = [PASS, PASS_OK, BACKUP, TIMER, MINE, VISITS, UNSENT, ALIVE, RE
 
 const ownKeys = () => Object.keys(localStorage).filter((key) => key.startsWith('liortv.') && !NOT_SAVED.includes(key));
 
-function backupFile() {
+async function backupFile() {
   const data = Object.fromEntries(ownKeys().map((key) => [key, localStorage.getItem(key)]));
+  const { parts, missing } = await photosForBackup();
+  if (missing) toast(`בגיבוי חסרות ${missing} תמונות שלא נמצאו בטלפון.`);
   const text = JSON.stringify({ app: 'Lior TV', version: VERSION, at: Date.now(), data });
-  return new File([text], `lior-tv-${dayKey()}.json`, { type: 'application/json' });
+  return new File([text.slice(0, -1), ',"photos":{', ...parts, '}}'], `lior-tv-${dayKey()}.json`, { type: 'application/json' });
 }
 
+let readyFile = null; // { file, at }: a file that was prepared, but the phone asked for another tap
+let backingUp = false;
 async function backup() {
-  const file = backupFile();
+  if (backingUp) return;
+  backingUp = true;
+  try { await makeBackup(); } catch { toast('הגיבוי לא הצליח. נסה שוב.'); }
+  backingUp = false;
+}
+async function makeBackup() {
+  const file = readyFile && Date.now() - readyFile.at < 60e3 ? readyFile.file : await backupFile();
+  readyFile = null;
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); } catch (error) {
-      if (error.name !== 'AbortError') toast('הגיבוי לא הצליח. נסה שוב.');
+      // Preparing many pictures takes time, and then the iPhone wants a new tap before it opens the saving window.
+      if (error.name === 'NotAllowedError') {
+        readyFile = { file, at: Date.now() };
+        toast('הקובץ מוכן. לחץ שוב על גיבוי.');
+      } else if (error.name !== 'AbortError') toast('הגיבוי לא הצליח. נסה שוב.');
       return; // closed without saving: the reminder stays
     }
   } else {
@@ -66,7 +81,9 @@ function readBackup(text) {
     if (!key.startsWith('liortv.') || NOT_SAVED.includes(key) || typeof value !== 'string') return false;
     try { JSON.parse(value); return true; } catch { return false; }
   });
-  return data.length ? { at: Number(file.at) || 0, data } : null;
+  const picture = (text) => typeof text === 'string' && text.startsWith('data:image/jpeg;base64,');
+  const photos = Object.entries(file.photos || {}).filter(([, pair]) => Array.isArray(pair) && pair.length === 2 && pair.every(picture));
+  return data.length ? { at: Number(file.at) || 0, data, photos } : null;
 }
 
 function replaceAll(data) {
@@ -92,12 +109,18 @@ $('restore-file').addEventListener('change', async () => {
   const size = (key) => { const list = JSON.parse(found.data.find(([name]) => name === key)?.[1] || '[]'); return Array.isArray(list) ? list : []; };
   const boards = size(EXAMS);
   const cards = boards.reduce((sum, exam) => sum + (exam.cards?.length || 0), 0);
-  $('restore-text').textContent = `${found.at ? `הגיבוי נעשה ב-${dayText(found.at)}. ` : ''}יש בו: מבחנים ${boards.length}, ציונים ${size(GRADES).length}, שיעורי בית ${size(HOMEWORK).length}, כרטיסיות ${cards}, סיכומים ${size(NOTES).length}.`;
+  $('restore-text').textContent = `${found.at ? `הגיבוי נעשה ב-${dayText(found.at)}. ` : ''}יש בו: מבחנים ${boards.length}, ציונים ${size(GRADES).length}, שיעורי בית ${size(HOMEWORK).length}, כרטיסיות ${cards}, סיכומים ${size(NOTES).length}, מושגים ${size(TERMS).length}, תמונות ${found.photos.length}.`;
   $('restore-sheet').showModal();
 });
-$('restore-go').addEventListener('click', () => {
+$('restore-go').addEventListener('click', async () => {
   if (!restoring) return;
-  if (!replaceAll(restoring.data)) return toast('אין מספיק מקום בטלפון. שום דבר לא השתנה.');
+  const { data, photos } = restoring;
+  restoring = null; // a second tap does nothing
+  const failed = () => { $('restore-sheet').close(); toast('אין מספיק מקום בטלפון. שום דבר לא השתנה.'); };
+  // The pictures first: until the list itself is replaced, nothing that is seen in the app has changed.
+  try { await restorePhotos(photos); } catch { return failed(); }
+  if (!data.some(([key]) => key === PHOTOS)) data.push([PHOTOS, '[]']); // a backup from before the pictures
+  if (!replaceAll(data)) return failed();
   Storage.prototype.setItem = () => {}; // nothing old may be written over it while the page closes
   location.reload();
 });

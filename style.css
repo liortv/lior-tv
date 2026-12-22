@@ -655,3 +655,41 @@ a.quiet { color: var(--text); text-decoration: none; }
 #badge-new { margin: 6px 0 16px; }
 #badge-new .sticker { animation: ignite-badge .7s cubic-bezier(.3, 1.7, .5, 1) both; }
 @keyframes ignite-badge { from { transform: scale(.2) rotate(-60deg); opacity: 0; } }
+
+/* ---------- version 21: study plan, a round of cards, dictionary, pictures, days without school ---------- */
+.daily-minute { margin-top: 12px; }
+.plan-go { margin-top: 14px; }
+#plan-names { flex-wrap: wrap; margin-bottom: 14px; }
+#plan-body > .card { margin-bottom: 14px; }
+#plan-body .progress { margin-top: 12px; }
+#plan-body .part { width: 100%; }
+#plan-body summary { min-height: 44px; padding: 10px 0; color: var(--link); font-size: 15px; cursor: pointer; }
+.card .plan-done { margin-top: 12px; color: var(--text); font-weight: 700; }
+.plan-days li { padding: 11px 0; }
+.plan-days li + li { border-top: 1px solid var(--line); }
+.plan-days b, .plan-days span { display: block; overflow-wrap: anywhere; }
+.plan-days span { color: var(--dim); font-size: 15px; }
+#session-body .deck-known { display: flex; align-items: center; justify-content: space-between; }
+#session-body .average + button { margin-top: 0; }
+
+#notebook-parts { flex-wrap: wrap; margin-bottom: 16px; }
+#photo-tools { margin: 0 auto 16px; }
+#photo-tools .file-button { margin: 0; }
+.photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.photo { display: block; width: 100%; padding: 0; border-radius: 20px; text-align: start; background: var(--shine), var(--glass); border: 1px solid var(--edge); border-bottom: 5px solid var(--s); }
+.photo img, .photo-missing { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--faint); }
+.photo-missing { display: grid; place-items: center; color: var(--dim); font-size: 14px; }
+.photo-words { display: block; padding: 9px 12px 11px; overflow-wrap: anywhere; }
+.photo-words b, .photo-words span { display: block; font-size: 14px; line-height: 1.35; }
+.photo-words span { color: var(--dim); }
+#photo-preview { display: block; max-width: 100%; max-height: 210px; margin: 0 auto 14px; border-radius: 16px; }
+#view-sheet[open] { display: flex; flex-direction: column; gap: 10px; padding: calc(var(--top) + 14px) 14px calc(var(--bottom) + 16px); }
+#view-text { outline: none; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+#view-room { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; direction: ltr; border-radius: 16px; background: rgb(0 0 0 / .35); }
+#view-image { display: block; flex: none; margin: auto; max-width: 100%; max-height: 100%; cursor: zoom-in; }
+#view-image.big { max-width: none; max-height: none; width: 270%; cursor: zoom-out; }
+.view-hint { color: var(--dim); font-size: 13px; text-align: center; }
+.view-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+.card .free-days { color: var(--text); font-size: 16px; font-weight: 700; }
+.friday { margin: 14px auto 0; }

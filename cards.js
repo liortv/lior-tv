@@ -77,6 +77,25 @@ function showCard() {
   const bar = progressBar();
   bar.firstChild.style.width = `${(known / cards.length) * 100}%`;
 
+  $('deck-play').replaceChildren(make('p', 'deck-known', `ידעת ${known} מתוך ${cards.length}`), bar, ...flipCard(subject, card, (knew) => {
+    if (!answerCard(deck, card.id, knew)) return;
+    showCard();
+    drawDeckList();
+  }));
+}
+
+// Everything that has to be written down after an answer: the level of the card, the diary and the study plan.
+function answerCard(id, cardId, knew) {
+  const exam = exams.find((e) => e.id === id);
+  if (!exam) return false;
+  if (!saveCards(id, cardsOf(id).map((c) => (c.id === cardId ? { ...c, level: knew ? Math.min((c.level || 0) + 1, 4) : 0 } : c)))) return false;
+  logCard(exam.subject, knew);
+  planMark(id, `c:${cardId}`);
+  return true;
+}
+
+// The card that turns over, and under it the two answers.
+function flipCard(subject, card, answered) {
   const button = paint(make('button', 'flip-card'), subject);
   button.type = 'button';
   const inner = make('span', 'flip');
@@ -95,18 +114,13 @@ function showCard() {
 
   const hint = make('p', 'flip-hint', 'נסה לענות, ואז גע בכרטיס');
   const answers = make('div', 'answers');
-  const answer = (name, text, level, hint) => {
+  const answer = (name, text, knew, hint) => {
     const choice = tip(make('button', name, text), hint);
     choice.type = 'button';
-    choice.addEventListener('click', () => {
-      if (!saveCards(deck, cardsOf(deck).map((c) => (c.id === card.id ? { ...c, level } : c)))) return;
-      logCard(subject, level > 0);
-      showCard();
-      drawDeckList();
-    });
+    choice.addEventListener('click', () => answered(knew));
     return choice;
   };
-  answers.append(answer('knew', 'ידעתי', Math.min((card.level || 0) + 1, 4), 'יחזור פחות'), answer('missed', 'לא ידעתי', 0, 'יחזור יותר'));
+  answers.append(answer('knew', 'ידעתי', true, 'יחזור פחות'), answer('missed', 'לא ידעתי', false, 'יחזור יותר'));
   answers.hidden = true;
   button.addEventListener('click', () => {
     const turned = button.classList.toggle('turned');
@@ -115,7 +129,7 @@ function showCard() {
     answers.hidden = false; // after the answer was seen once, the buttons stay
     hint.hidden = true;
   });
-  $('deck-play').replaceChildren(make('p', 'deck-known', `ידעת ${known} מתוך ${cards.length}`), bar, button, hint, answers);
+  return [button, hint, answers];
 }
 
 // How much of every subject is already known: the cards whose last answer was right, out of all its cards.

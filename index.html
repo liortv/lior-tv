@@ -13,9 +13,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20">
-  <script src="watch.js?v=20"></script>
-  <script src="theme.js?v=20"></script>
+  <link rel="stylesheet" href="style.css?v=21">
+  <script src="watch.js?v=21"></script>
+  <script src="theme.js?v=21"></script>
 </head>
 <body data-screen="home">
   <div id="safe"></div>
@@ -104,6 +104,11 @@
     </section>
     <section id="notebook" class="screen">
       <div id="notebook-names" class="chips" role="group" aria-label="איזה מקצוע"></div>
+      <div id="notebook-parts" class="chips" role="group" aria-label="מה להציג"></div>
+      <div id="photo-tools" class="two" hidden>
+        <label class="file-button"><input id="photo-camera" type="file" accept="image/*" capture="environment"><span>צילום הלוח</span></label>
+        <label class="file-button"><input id="photo-gallery" type="file" accept="image/*"><span>מהגלריה</span></label>
+      </div>
       <div id="notebook-list"></div>
     </section>
     <section id="homework" class="screen"><div id="homework-list"></div></section>
@@ -160,12 +165,14 @@
     <section id="set-colors" class="screen"><div id="color-list" class="glass panel"></div></section>
     <section id="set-backup" class="screen">
       <div class="glass panel">
-        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, מבחני תרגול, ציונים, יעדים, שיעורי בית, מערכת שעות, סיכומים, יומן הלמידה, מטרה שבועית, תגים, רצפים, צבעים והגדרות.</p>
+        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, מבחני תרגול, ציונים, יעדים, שיעורי בית, מערכת שעות, סיכומים, תמונות מהלוח, מילון, תוכניות לימוד, יומן הלמידה, מטרה שבועית, תגים, רצפים, צבעים והגדרות.</p>
         <p id="backup-last"></p>
         <button id="backup-go" class="primary" type="button">גיבוי</button>
         <label class="file-button"><input id="restore-file" type="file"><span>שחזור</span></label>
       </div>
     </section>
+    <section id="plan" class="screen"><div id="plan-body"></div></section>
+    <section id="session" class="screen"><div id="session-body"></div></section>
     <section id="badges" class="screen"><div id="badge-list"></div></section>
     <section id="holidays" class="screen"><div id="holiday-list"></div></section>
     <section id="set-alerts" class="screen">
@@ -341,6 +348,45 @@
       <button id="note-close" class="plain" type="button">סגירה</button>
     </form>
   </dialog>
+  <dialog id="term-sheet" aria-labelledby="term-title">
+    <form id="term-form" novalidate>
+      <h1 id="term-title" tabindex="-1" autofocus></h1>
+      <label for="term-subject">מקצוע</label>
+      <input id="term-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <label for="term-word">מילה או מושג</label>
+      <input id="term-word" type="text" dir="auto" autocomplete="off" maxlength="80">
+      <label for="term-text">הסבר קצר</label>
+      <textarea id="term-text" class="short" rows="3" dir="auto" maxlength="600"></textarea>
+      <p id="term-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="term-close" class="plain" type="button">סגירה</button>
+    </form>
+  </dialog>
+  <dialog id="photo-sheet" aria-labelledby="photo-title">
+    <form id="photo-form" novalidate>
+      <h1 id="photo-title" tabindex="-1" autofocus></h1>
+      <img id="photo-preview" alt="התמונה שנבחרה">
+      <label for="photo-subject">מקצוע</label>
+      <input id="photo-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <label for="photo-date">תאריך השיעור</label>
+      <input id="photo-date" type="date">
+      <label for="photo-text">מה רואים בתמונה? (לא חובה)</label>
+      <input id="photo-text" type="text" dir="auto" autocomplete="off" maxlength="120">
+      <p id="photo-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה במחברת</button>
+      <button id="photo-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
+  <dialog id="view-sheet" class="full" aria-labelledby="view-text">
+    <p id="view-text" tabindex="-1" autofocus></p>
+    <div id="view-room"><img id="view-image" alt=""></div>
+    <p class="view-hint">לחיצה על התמונה מגדילה אותה</p>
+    <div class="view-buttons">
+      <button id="view-edit" class="quiet" type="button">עריכה</button>
+      <button id="view-delete" class="quiet" type="button">מחיקה</button>
+      <button id="view-close" class="primary" type="button">סגירה</button>
+    </div>
+  </dialog>
   <dialog id="goal-sheet" aria-labelledby="goal-title">
     <form id="goal-form" novalidate>
       <h1 id="goal-title" tabindex="-1" autofocus></h1>
@@ -402,22 +448,24 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <script src="base.js?v=20"></script>
-  <script src="exams.js?v=20"></script>
-  <script src="requests.js?v=20"></script>
-  <script src="streak.js?v=20"></script>
-  <script src="study.js?v=20"></script>
-  <script src="school.js?v=20"></script>
-  <script src="planner.js?v=20"></script>
-  <script src="colors.js?v=20"></script>
-  <script src="cards.js?v=20"></script>
-  <script src="lock.js?v=20"></script>
-  <script src="learn.js?v=20"></script>
-  <script src="coach.js?v=20"></script>
-  <script src="rewards.js?v=20"></script>
-  <script src="visits.js?v=20"></script>
-  <script src="backup.js?v=20"></script>
-  <script src="tips.js?v=20"></script>
-  <script src="home.js?v=20"></script>
+  <script src="base.js?v=21"></script>
+  <script src="exams.js?v=21"></script>
+  <script src="requests.js?v=21"></script>
+  <script src="streak.js?v=21"></script>
+  <script src="study.js?v=21"></script>
+  <script src="school.js?v=21"></script>
+  <script src="planner.js?v=21"></script>
+  <script src="colors.js?v=21"></script>
+  <script src="cards.js?v=21"></script>
+  <script src="lock.js?v=21"></script>
+  <script src="learn.js?v=21"></script>
+  <script src="coach.js?v=21"></script>
+  <script src="plan.js?v=21"></script>
+  <script src="notebook.js?v=21"></script>
+  <script src="rewards.js?v=21"></script>
+  <script src="visits.js?v=21"></script>
+  <script src="backup.js?v=21"></script>
+  <script src="tips.js?v=21"></script>
+  <script src="home.js?v=21"></script>
 </body>
 </html>

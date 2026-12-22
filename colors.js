@@ -48,7 +48,7 @@ function likeApp(color) {
 function allSubjects() {
   const names = new Map();
   const goals = Object.values(read(GOALS, {}));
-  [...exams, ...Object.values(loadSchedule()).flat(), ...loadList(GRADES), ...loadList(HOMEWORK), ...loadList(NOTES), ...goals].forEach(({ subject }) => {
+  [...exams, ...Object.values(loadSchedule()).flat(), ...loadList(GRADES), ...loadList(HOMEWORK), ...loadList(NOTES), ...loadList(PHOTOS), ...loadList(TERMS), ...goals].forEach(({ subject }) => {
     if (subject && !names.has(sameName(subject))) names.set(sameName(subject), cleanName(subject));
   });
   return names;

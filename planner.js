@@ -147,16 +147,16 @@ let editingNote = null;
 
 const notesOf = (subject) => loadList(NOTES).filter((note) => sameName(note.subject) === sameName(subject)).sort(byDate).reverse();
 const notesText = (count) => (count === 0 ? 'עוד אין סיכומים' : count === 1 ? 'סיכום אחד' : `${count} סיכומים`);
-const allNotesText = () => notesText(loadList(NOTES).length);
 const drawNotes = () => { if (view === 'notebook') renderNotebook(); };
 function openNotebook(subject) {
   notebook = subject;
+  notebookPart = 'notes';
   go('notebook');
 }
 
 function renderNotebook() {
   const names = [...allSubjects().values()].sort((a, b) => a.localeCompare(b, 'he'));
-  if (!names.some((name) => sameName(name) === sameName(notebook))) notebook = names.find((name) => notesOf(name).length) || names[0] || '';
+  if (!names.some((name) => sameName(name) === sameName(notebook))) notebook = names.find((name) => ofSubject([NOTES, PHOTOS, TERMS][['notes', 'photos', 'terms'].indexOf(notebookPart)], name).length) || names[0] || '';
   $('notebook-names').replaceChildren(...names.map((name) => {
     const button = paint(make('button', '', name), name);
     button.type = 'button';
@@ -164,6 +164,9 @@ function renderNotebook() {
     button.addEventListener('click', () => { notebook = name; renderNotebook(); });
     return button;
   }));
+  renderParts();
+  if (notebookPart === 'photos') return drawPhotos();
+  if (notebookPart === 'terms') return drawTerms();
   const notes = notebook ? notesOf(notebook) : [];
   if (!notes.length) {
     $('notebook-list').replaceChildren(emptyCard(notebook ? `אין עוד סיכומים ב${notebook}` : 'המחברת ריקה', 'לחץ על הפלוס למעלה כדי לכתוב סיכום מהשיעור.'));
@@ -228,7 +231,6 @@ $('note-form').addEventListener('submit', (event) => {
   drawNotes();
   $('note-sheet').close();
 });
-$('add-note').addEventListener('click', () => openNote());
 wireSheet('note');
 
 /* ---------- the chart of learning ---------- */

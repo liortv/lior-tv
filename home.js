@@ -1,20 +1,21 @@
 'use strict';
 
-const VERSION = 20;
+const VERSION = 21;
 
 // The screens of buttons. The home screen has only a few, and each opens a screen with everything that belongs to it.
 // Something new goes into one of the inner lists. It needs a line here and a <section class="screen"> with the same id in index.html.
 const MENUS = {
   home: [
-    { screen: 'hub-exams', title: 'מבחנים', tip: 'מה ללמוד, לוח, תרגול, כרטיסיות, סיכומים וציונים', text: nextExam, subject: () => homeItems()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
+    { screen: 'hub-exams', title: 'מבחנים', tip: 'תוכנית לימוד, לוח, תרגול, כרטיסיות, מחברת וציונים', text: nextExam, subject: () => homeItems()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
     { screen: 'hub-study', title: 'לימודים', tip: 'מערכת, שיעורי בית, טיימר, סיכום שבועי, תגים וקלוד', text: homeworkText, subject: () => openWork()[0]?.subject, icon: '<path d="M12 7c-2-1.500-5-2-8-1.500v12c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-12c-3-.5-6 0-8 1.500zM12 7v12"/>' },
   ],
   'hub-exams': [
     { act: openWhatNow, title: 'מה ללמוד עכשיו', tip: 'אומר לך במה להתחיל', text: whatNowText, subject: () => whatNow()?.item.subject, icon: '<path d="M9.500 18.500h5M10.500 21h3M12 3.500a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2v.1h5v-.1c0-.8.4-1.500 1-2A6 6 0 0 0 12 3.500z"/>' },
     { screen: 'exams', title: 'לוח מבחנים', tip: 'מבחנים, עבודות, ומה ללמוד לכל אחד', text: nextExam, subject: () => homeItems()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
+    { screen: 'plan', title: 'תוכנית לימוד', tip: 'מחלק את החומר לימים עד המבחן', text: planTileText, icon: '<path d="M8.500 6h11M8.500 12h11M8.500 18h7"/><path d="M4 6l.8.8L6.200 5M4 12l.8.8L6.200 11M4.500 18h.5"/>' },
     { screen: 'quiz', title: 'מבחן תרגול', tip: 'שואל, נותן ציון וחוזר על טעויות', text: quizText, icon: '<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.800a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.900-1.100 1.700M12 16.500h.01"/>' },
     { screen: 'cards', title: 'כרטיסיות', tip: 'מתרגלים ורואים כמה אתה כבר יודע', text: allCardsText, icon: '<rect x="4" y="8.500" width="13" height="11" rx="2.500"/><path d="M8 8.500V7a2.500 2.500 0 0 1 2.500-2.500h7A2.500 2.500 0 0 1 20 7v6a2.500 2.500 0 0 1-2.500 2.500H17"/>' },
-    { screen: 'notebook', title: 'סיכומים', tip: 'מה למדת בשיעור, לפי מקצוע', text: allNotesText, icon: '<path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7zM7 4v16M4.500 8H7M4.500 12H7M4.500 16H7M11 9h4.500M11 13h4.500"/>' },
+    { screen: 'notebook', title: 'מחברת', tip: 'סיכומים, תמונות מהלוח ומילון, לפי מקצוע', text: notebookText, icon: '<path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7zM7 4v16M4.500 8H7M4.500 12H7M4.500 16H7M11 9h4.500M11 13h4.500"/>' },
     { screen: 'grades', title: 'ציונים ויעדים', tip: 'ממוצעים, גרף וכמה חסר ליעד', text: gradesText, icon: '<path d="M5 19.500V13M12 19.500V5M19 19.500V9"/>' },
   ],
   'hub-study': [
@@ -114,6 +115,8 @@ function display(screen, back = false) {
   if (screen === 'set-alerts') renderAlerts();
   if (screen === 'holidays') renderHolidays();
   if (screen === 'badges') renderBadges();
+  if (screen === 'plan') renderPlan();
+  if (screen === 'session') renderSession();
   if (screen === 'exams') renderExams();
   if (screen === 'homework') renderHomework();
   if (screen === 'grades') renderGrades();
@@ -210,6 +213,7 @@ $('gear').addEventListener('click', () => go('settings'));
 // Without a touch listener, iPhones don't show the press animation.
 document.addEventListener('touchstart', () => {}, { passive: true });
 
+setTimeout(() => sweepPhotos().catch(() => {}), 5000);
 history.replaceState({ depth: 0 }, '');
 fitScreen();
 display('home');

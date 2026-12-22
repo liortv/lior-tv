@@ -445,10 +445,8 @@ function drawQuestion() {
           quiz.list.push({ card, options: shuffle(options), again: true }); // once more at the end, without changing the score
         }
         // A mistake will also come back more often among the flash cards and in the next practice exams.
-        const level = knew ? Math.min((card.level || 0) + 1, 4) : 0;
-        if (exams.some((exam) => exam.id === quiz.exam)) saveCards(quiz.exam, cardsOf(quiz.exam).map((c) => (c.id === card.id ? { ...c, level } : c)));
-      }
-      logCard(quiz.subject, knew);
+        if (!answerCard(quiz.exam, card.id, knew)) logCard(quiz.subject, knew);
+      } else logCard(quiz.subject, knew);
       show();
     });
     return button;

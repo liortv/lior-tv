@@ -49,7 +49,10 @@ function openWhatNow() {
   }
   if (missed && (parts.length || item.parts?.length)) lines.push(`${missed === 1 ? 'יש כרטיסייה אחת שלא ידעת' : `יש ${missed} כרטיסיות שלא ידעת`}. כדאי לחזור גם עליהן.`);
   body.replaceChildren(box, ...lines.map((line) => make('p', '', line)));
-  if (parts.length) body.append(button('primary', 'להתחיל ללמוד', 'פותח את הטיימר עם הרשימה', () => openStudy(item.id)));
+  if (planLeftToday(item.id).length) {
+    box.append(make('p', '', `בתוכנית להיום: ${planWords(planLeftToday(item.id)).join(', ')}`));
+    body.append(button('primary', 'לתוכנית של היום', 'פותח את מה שחולק להיום', () => openPlan(item.id)));
+  } else if (parts.length) body.append(button('primary', 'להתחיל ללמוד', 'פותח את הטיימר עם הרשימה', () => openStudy(item.id)));
   else if (item.parts?.length && quizCards(item).length >= QUIZ_LEAST) body.append(button('primary', 'מבחן תרגול', 'בודק אותך ונותן ציון', () => openQuiz(item.id)));
   else if (missed) body.append(button('primary', 'לכרטיסיות', 'מה שלא ידעת חוזר יותר', () => openCards(item.id)));
   else body.append(button('primary', 'ללוח המבחנים', 'שם כותבים מה ללמוד', () => go('exams')));
@@ -102,9 +105,7 @@ function renderDaily() {
         const button = tip(make('button', name, text), hint);
         button.type = 'button';
         button.addEventListener('click', () => {
-          const level = knew ? Math.min((daily.card.level || 0) + 1, 4) : 0;
-          if (!saveCards(daily.exam, cardsOf(daily.exam).map((card) => (card.id === daily.card.id ? { ...card, level } : card)))) return;
-          logCard(subject, knew);
+          if (!answerCard(daily.exam, daily.card.id, knew)) return;
           daily.answer = knew ? 'יפה! בכניסה הבאה תחכה לך שאלה אחרת.' : 'לא נורא, היא תחזור אליך שוב.';
           renderDaily();
         });
@@ -113,6 +114,10 @@ function renderDaily() {
       parts.push(answers);
     }
   }
+  const minute = tip(make('button', 'quiet daily-minute', 'חזרה של דקה'), minuteCards().length === 1 ? 'כרטיסייה אחת מהירה' : `${minuteCards().length} כרטיסיות אקראיות, לאוטובוס או להמתנה`);
+  minute.type = 'button';
+  minute.addEventListener('click', openMinute);
+  parts.push(minute);
   $('daily').replaceChildren(...parts);
 }
 // Registered before the home screen draws itself again, so the new question is already there.
@@ -144,7 +149,30 @@ const HOLIDAYS = [
 ];
 // The last day of school in middle and high school. In elementary school it is 30.6.
 const YEAR_END = '2027-06-20';
-const schoolText = (day) => day.school || (day.open ? 'יש לימודים כרגיל.' : 'אין לימודים.');
+// Is there school on Friday? Chosen on the holidays screen. Until then, by the weekly schedule.
+const FRIDAY = 'liortv.friday';
+function fridaySchool() {
+  const chosen = localStorage.getItem(FRIDAY);
+  return chosen === null ? loadSchedule()[5].some((lesson) => lesson.subject) : chosen === 'true';
+}
+const restDay = (day) => { const weekday = toDate(day).getDay(); return weekday === 6 || (weekday === 5 && !fridaySchool()); };
+const isVacation = (day) => !day.open && !day.school;
+const schoolText = (day) => day.school || (!day.open ? 'אין לימודים.' : restDay(day.from) ? 'החג לא מבטל לימודים, אבל ביום שישי אתה לא לומד.' : 'יש לימודים כרגיל.');
+// All the days without school in a row: the vacation itself, and the Fridays and Saturdays that touch it.
+function vacationRun({ from, to }) {
+  let [first, last] = [from, to];
+  const other = (day) => HOLIDAYS.find((entry) => isVacation(entry) && entry.from !== from && entry.from <= day && entry.to >= day);
+  while (restDay(addDays(first, -1)) && !other(addDays(first, -1))) first = addDays(first, -1);
+  while (restDay(addDays(last, 1)) && !other(addDays(last, 1))) last = addDays(last, 1);
+  return { first, last, count: Math.round((toDate(last) - toDate(first)) / 864e5) + 1, joined: [other(addDays(first, -1)), other(addDays(last, 1))].filter(Boolean) };
+}
+const freeDaysText = (count) => (count === 1 ? 'יום אחד בלי לימודים' : count === 2 ? 'יומיים בלי לימודים' : `${count} ימים בלי לימודים`);
+function vacationText(day) {
+  if (!isVacation(day)) return 'לא מוסיף ימי חופש';
+  const { first, last, count, joined } = vacationRun(day);
+  const more = first < day.from || last > day.to ? `, כולל ${fridaySchool() ? 'השבת הצמודה' : 'סוף השבוע הצמוד'}: ${dateText(first).replace(/\.\d+$/, '')} עד ${dateText(last).replace(/\.\d+$/, '')}` : '';
+  return `${freeDaysText(count)}${more}${joined.length ? `. ברצף עם ${joined.map((entry) => entry.name).join(' ועם ')}` : ''}`;
+}
 const holidayDates = (day) => (day.from === day.to ? dateText(day.from) : `${dateText(day.from).replace(/\.\d+$/, '')} עד ${dateText(day.to)}`);
 const nowHoliday = () => HOLIDAYS.find((day) => daysLeft(day.from) <= 0 && daysLeft(day.to) >= 0);
 const nextHoliday = () => HOLIDAYS.find((day) => daysLeft(day.from) > 0);
@@ -185,7 +213,7 @@ function renderHolidayRow() {
   $('holiday-row').replaceChildren(
     ...(now ? [make('b', '', `${now.from === now.to ? 'היום' : 'עכשיו'} ${now.name}!`)] : []),
     ...(!now && next ? [make('b', '', untilHoliday(next))] : []),
-    ...(day ? [make('span', '', `${holidayDates(day)}. ${schoolText(day)}`), make('span', 'row-about', day.about)] : []),
+    ...(day ? [make('span', '', `${holidayDates(day)}. ${isVacation(day) ? `${freeDaysText(vacationRun(day).count)}.` : schoolText(day)}`), make('span', 'row-about', day.about)] : []),
     ...(now && next ? [make('span', '', untilHoliday(next))] : []),
     ...(year ? [make('b', 'row-year', yearText()), make('span', '', `${leftThisYear().tests}.`)] : []));
 }
@@ -196,7 +224,7 @@ function renderHolidays() {
     const left = daysLeft(day.from);
     words.append(make('h3', 'card-words', day.name), make('span', 'left', daysLeft(day.to) < 0 ? 'עבר' : left <= 0 ? 'עכשיו' : leftText(left)));
     const more = [schoolText(day), day.back ? `חוזרים ללימודים: ${dateText(day.back)}.` : '', day.note ? `${day.note}.` : ''].filter(Boolean).join(' ');
-    li.append(words, make('p', '', holidayDates(day)), make('p', 'note', day.about), make('p', day.open ? 'school yes' : 'school', more));
+    li.append(words, make('p', '', holidayDates(day)), make('p', 'free-days', vacationText(day)), make('p', 'note', day.about), make('p', day.open ? 'school yes' : 'school', more));
     return li;
   };
   const list = (title, days) => {
@@ -207,7 +235,18 @@ function renderHolidays() {
   };
   const past = HOLIDAYS.filter((day) => daysLeft(day.to) < 0);
   const ahead = HOLIDAYS.filter((day) => daysLeft(day.to) >= 0);
-  $('holiday-list').replaceChildren(yearCard(),
+  const friday = make('button', 'glass panel switch friday');
+  friday.type = 'button';
+  friday.setAttribute('role', 'switch');
+  friday.setAttribute('aria-checked', fridaySchool());
+  const about = make('span');
+  about.append(make('strong', '', 'אני לומד ביום שישי'), make('small', '', 'לחיצה משנה את ספירת ימי החופש'));
+  friday.append(about, make('i'));
+  friday.addEventListener('click', () => {
+    if (!write(FRIDAY, !fridaySchool())) return toast(NO_ROOM);
+    renderHolidays();
+  });
+  $('holiday-list').replaceChildren(yearCard(), friday,
     ...(ahead.length ? list('מה מחכה לך', ahead) : [emptyCard('השנה נגמרה', 'צריך להוסיף את לוח החופשות של השנה הבאה.')]),
     ...list('כבר עברו השנה', past),
     make('p', 'holiday-source', 'לפי לוח החופשות של משרד החינוך לשנת תשפ״ז. בית הספר שלך יכול לשנות מעט.'));
