@@ -5,9 +5,8 @@ const feed = $('feed');
 
 let videos = [];      // the videos of the open tab, as parseLink returns them
 let slides = [];      // one entry per video: { video, el, frame, ready, state, muted }
+let track = null;      // holds the slides that are near the current one
 let current = -1;
-const AHEAD = 5;       // how many videos to load in advance
-const AHEAD_MANUAL = 2; // the same, for players that don't start by themselves
 let soundOn = true;
 let unlocked = false;  // browsers allow sound only after the first touch
 let unlockedAt = 0;
@@ -15,6 +14,43 @@ let preloadTimer = 0;
 let userPaused = false;
 let soundTimer = 0;
 let view = 'home';     // the screen being shown
+
+/* ---------- the whole screen ---------- */
+
+// Opened from its icon, the iPhone sometimes reports a page shorter than the screen and leaves bars.
+// The safe area at the top tells that the app really reaches the edges, and then the full height is used.
+function fitScreen() {
+  const probe = parseFloat(getComputedStyle($('safe')).paddingTop) || 0;
+  const portrait = innerHeight > innerWidth;
+  const full = navigator.standalone && portrait && probe > 0 ? Math.max(screen.height, innerHeight) : innerHeight;
+  document.documentElement.style.setProperty('--app', `${full}px`);
+  document.documentElement.style.setProperty('--gap', `${full - innerHeight}px`);
+  measure();
+}
+// The keyboard can leave the page shifted, and then taps land beside the buttons.
+function straighten() { setTimeout(() => { scrollTo(0, 0); document.body.scrollTop = 0; }, 60); }
+document.addEventListener('focusout', straighten);
+
+/* ---------- protection from running out of memory ---------- */
+
+// Each player is a whole web page. When there are too many the iPhone closes the app without a word.
+// This leaves a mark while videos are open. If the mark is still here at the next start, the app was closed
+// in the middle, so from then on nothing is loaded in advance.
+const GUARD = 'liortv.guard';
+let guard = { open: false, crashes: 0, since: 0 };
+try { guard = { ...guard, ...JSON.parse(localStorage.getItem(GUARD)) }; } catch { /* first time */ }
+let leftAt = 0; // when the feed was last closed or hidden
+function watchMemory(open) {
+  if (guard.open === open) return;
+  if (!open) leftAt = Date.now();
+  guard.open = open;
+  try { localStorage.setItem(GUARD, JSON.stringify(guard)); } catch { /* not important */ }
+}
+if (guard.open) {
+  Object.assign(guard, { crashes: guard.crashes + 1, since: Date.now() });
+  watchMemory(false);
+}
+const AHEAD = Date.now() - guard.since < 3 * 864e5 ? 0 : 1; // how many videos to load in advance
 
 /* ---------- feed ---------- */
 
@@ -30,43 +66,68 @@ function notice(title, text) {
 }
 
 function build(startKey) {
-  feed.replaceChildren();
   current = -1;
-  const track = document.createElement('div');
+  track = document.createElement('div');
   track.className = 'track';
-  slides = videos.map((video, i) => {
-    // The slides are stacked, each waiting behind the one before it. These markers are what the scroll snaps to.
+  track.style.height = `calc(var(--h) * ${videos.length})`;
+  const space = document.createElement('div');
+  space.className = 'space';
+  // These markers are what the scroll snaps to.
+  const stops = videos.map((_, i) => {
     const stop = document.createElement('div');
     stop.className = 'stop';
     stop.style.top = `calc(var(--h) * ${i})`;
-    const el = document.createElement('section');
-    el.className = 'slide';
-    el.style.zIndex = videos.length - i;
-    const manual = !NETS[video.net].api;
-    el.classList.add(video.net);
-    el.classList.toggle('manual', manual && video.kind === 'video');
-    const slide = { video, el, manual, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 };
-    if (video.kind === 'page') el.append(pageCard(video));
-    else {
-      el.innerHTML = '<div class="cover"></div><div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint"></div>';
-      el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
-      const badge = document.createElement('div');
-      badge.className = 'badge';
-      badge.innerHTML = netIcon(video.net);
-      badge.setAttribute('role', 'img');
-      badge.setAttribute('aria-label', NETS[video.net].name);
-      el.append(badge);
-    }
-    track.append(stop, el);
-    return slide;
+    return stop;
   });
-  feed.append(track);
+  track.append(space, ...stops);
+  slides = videos.map(makeSlide);
+  feed.replaceChildren(track);
   const start = Math.max(0, videos.findIndex((v) => v.key === startKey));
   if (slides.length && view === 'videos') {
     feed.scrollTop = start * feed.clientHeight;
     show(start);
     settle();
   }
+}
+
+function makeSlide(video, i) {
+  const el = document.createElement('section');
+  el.className = 'slide';
+  el.style.zIndex = videos.length - i;
+  const isVideo = video.kind === 'video';
+  const manual = isVideo && !NETS[video.net].api;
+  if (video.net) el.classList.add(video.net);
+  el.classList.toggle('manual', manual);
+  const slide = { video, el, manual, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 };
+  if (video.kind === 'page') el.append(pageCard(video));
+  else if (!isVideo) el.append(endCard());
+  else {
+    el.innerHTML = '<div class="cover"></div><div class="touch"></div><div class="spinner"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint"></div>';
+    el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
+    const badge = document.createElement('div');
+    badge.className = 'badge';
+    badge.innerHTML = netIcon(video.net);
+    badge.append(ageText(video.at));
+    badge.setAttribute('aria-label', `${NETS[video.net].name}, ${ageText(video.at)}`);
+    el.append(badge, saveButton(video));
+  }
+  return slide;
+}
+
+// Only the slides around the current one are really on the page. They are stacked, each waiting behind
+// the one before it, so the next video is on screen and can load.
+function place(prune) {
+  slides.forEach((slide, i) => {
+    const near = i >= current - 1 && i <= current + 2;
+    if (near && !slide.el.isConnected) {
+      track.insertBefore(slide.el, slides.slice(i + 1, i + 5).find((s) => s.el.isConnected)?.el || null);
+    } else if (!near && prune && slide.el.isConnected) {
+      unmount(slide);
+      slide.tries = 0;
+      slide.el.remove();
+    }
+  });
+  track.firstChild.style.height = `calc(var(--h) * ${slides.findIndex((s) => s.el.isConnected)})`;
 }
 
 // What a page's slide shows: the network's own window with the page's latest videos, if it has one.
@@ -96,16 +157,21 @@ function pageCard(page) {
 function mount(slide) {
   if (slide.frame) return;
   const { video } = slide;
+  if (video.kind === 'end') return;
   const net = NETS[video.net];
   const isPage = video.kind === 'page';
   if (isPage && !net.widget) return;
   const frame = document.createElement('iframe');
   frame.src = isPage ? net.widget(video.handle) : net.player(video);
   frame.allow = 'autoplay; encrypted-media; fullscreen';
+  // A player may open its app when a link in it is tapped, but may never replace this app with another page.
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation allow-popups allow-popups-to-escape-sandbox');
   frame.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses to play without it
   frame.title = isPage ? `העמוד ב${net.name}` : `סרטון מ${net.name}`;
   slide.frame = frame;
   slide.since = Date.now();
+  slide.el.classList.add('loading');
+  if (!usesApi(slide)) frame.addEventListener('load', () => slide.el.classList.remove('loading'));
   if (isPage) slide.el.querySelector('.page-card').append(frame);
   else slide.el.prepend(frame);
   const { greet } = PLAYERS[video.net] || {};
@@ -121,7 +187,7 @@ function unmount(slide) {
   clearInterval(slide.greeting);
   if (slide.frame) slide.frame.remove();
   slide.el.querySelector('.notice')?.remove();
-  slide.el.classList.remove('direct', 'soundtap', 'askSound', 'paused', 'covered');
+  slide.el.classList.remove('direct', 'soundtap', 'askSound', 'paused', 'covered', 'loading');
   Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0, busy: false });
 }
 
@@ -131,7 +197,7 @@ function send(slide, type) {
 
 function play(slide) {
   slide.wanted = true;
-  if (slide.manual || slide.video.kind === 'page') return manualHint(slide);
+  if (!usesApi(slide)) return manualHint(slide);
   slide.wantedAt = Date.now();
   const isCurrent = slide === slides[current];
   const loud = soundOn && unlocked && isCurrent && !slide.refused;
@@ -145,7 +211,7 @@ function play(slide) {
 
 // These players start only when their own button is touched. The hint says so once per slide.
 function manualHint(slide) {
-  if (!slide.manual || slide.video.kind === 'page') return;
+  if (!slide.manual) return;
   slide.el.querySelector('.hint').textContent = 'הקש על ▶ כדי להפעיל. מחליקים בקצוות';
   slide.el.classList.add('direct');
 }
@@ -180,34 +246,37 @@ function show(index) {
   if (index === current || !slides[index]) return;
   const before = slides[current];
   const slide = slides[index];
+  const jump = Math.abs(index - current) > 1;
   current = index;
+  place(jump);
+  watchSeen(slide.video);
   userPaused = false;
   clearTimeout(soundTimer);
   if (before) {
     before.el.classList.remove('direct', 'soundtap', 'askSound', 'paused');
     before.refused = 0;
     send(before, 'mute');
-    if (!PLAYERS[before.video.net] || before.video.kind === 'page') unmount(before); // no other way to stop it
+    if (!usesApi(before)) unmount(before); // no other way to stop it
   }
   if (slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
   mount(slide);
   play(slide);
 }
 
-// After the swipe ends: keep the previous video and the next ones, remove the rest.
+// After the swipe ends: keep only the current player and the ones coming next.
 function settle() {
+  place(true);
   slides.forEach((slide, i) => {
-    if (i < current - 1 || i > current + reach(slide)) {
+    if (!slide.frame) return;
+    if (i < current || i > current + AHEAD) {
       unmount(slide);
       slide.tries = 0;
-    }
-    else if (i !== current) hold(slide);
+    } else if (i !== current) hold(slide);
   });
   preload();
 }
 
-const usesApi = (slide) => !slide.manual && slide.video.kind === 'video';
-const reach = (slide) => (usesApi(slide) ? AHEAD : AHEAD_MANUAL);
+const usesApi = (slide) => slide.video.kind === 'video' && !slide.manual;
 
 // Loads the coming videos one after the other, nearest first, so they don't slow down the one playing.
 // If TikTok says it is overloaded, stop asking for more.
@@ -215,7 +284,7 @@ function preload() {
   clearTimeout(preloadTimer);
   const coming = slides.slice(current, current + 1 + AHEAD);
   if (coming.some((slide) => slide.busy)) return;
-  const next = coming.find((slide, i) => !slide.frame && i <= reach(slide) && (slide.video.kind === 'video' || NETS[slide.video.net].widget));
+  const next = coming.find((slide) => !slide.frame && slide.el.isConnected && (slide.video.kind === 'video' || NETS[slide.video.net]?.widget));
   if (!next) return;
   const loading = coming.find((slide) => slide.frame && usesApi(slide) && !slide.ready);
   if (loading && Date.now() - loading.since < 2500) {
@@ -253,6 +322,7 @@ function rescue() {
 }
 setInterval(rescue, 1000);
 function needsTap(slide) {
+  slide.el.classList.remove('loading');
   slide.el.querySelector('.hint').textContent = 'הקש על הסרטון כדי להפעיל. להמשך, החלק כאן למעלה';
   slide.el.classList.add('direct');
 }
@@ -330,6 +400,7 @@ function heard(slide, type, value) {
   } else if (type === 'state') {
     slide.state = value;
     if (value === 1) {
+      slide.el.classList.remove('loading');
       if (slide.wanted) slide.el.classList.remove('direct', 'paused', 'covered');
       else send(slide, 'pause');
       // A new player mutes itself as it starts, even if sound was already turned on.
@@ -359,6 +430,7 @@ function heard(slide, type, value) {
 }
 function showError(slide, code) {
   if (slide.el.querySelector('.notice')) return;
+  slide.el.classList.remove('loading');
   const { name } = NETS[slide.video.net];
   const busy = slide.video.net === 'tiktok' && code >= 2000 && code < 3000;
   slide.busy = busy;
@@ -379,7 +451,7 @@ function showError(slide, code) {
 }
 let scrollTimer = 0;
 feed.addEventListener('scroll', () => {
-  if (view !== 'videos') return;
+  if (view !== 'videos' || !slides.length) return;
   const position = feed.scrollTop / feed.clientHeight;
   // Start the video being uncovered as soon as the finger moves.
   for (const i of [Math.floor(position + 0.02), Math.ceil(position - 0.02)]) {
@@ -396,20 +468,17 @@ function measure() {
   feed.style.setProperty('--h', `${feed.clientHeight}px`);
   if (current >= 0) feed.scrollTop = current * feed.clientHeight;
 }
-window.addEventListener('resize', measure);
+window.addEventListener('resize', fitScreen);
+window.addEventListener('pageshow', fitScreen);
 
 // Players exist only while the feed is open, so nothing plays or downloads behind the other screens.
 function startFeed() {
   measure();
-  if (!slides.length) return loadFeed();
-  const index = Math.max(0, current);
-  current = -1;
-  feed.scrollTop = index * feed.clientHeight;
-  show(index);
-  settle();
+  watchMemory(true);
+  loadFeed();
 }
 function stopFeed() {
-  [preloadTimer, scrollTimer, soundTimer].forEach(clearTimeout);
+  [preloadTimer, scrollTimer, soundTimer, seenTimer].forEach(clearTimeout);
   slides.forEach((slide) => { unmount(slide); slide.tries = 0; });
 }
 document.addEventListener('keydown', (event) => {
@@ -421,7 +490,12 @@ document.addEventListener('keydown', (event) => {
   feed.scrollTo({ top: next * feed.clientHeight, behavior: 'smooth' });
 });
 
+window.addEventListener('pagehide', () => watchMemory(false));
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
+  if (view === 'videos') watchMemory(!document.hidden);
+  if (document.hidden) hiddenAt = Date.now();
+  else if (view === 'videos' && Date.now() - hiddenAt > 15 * 60e3) return loadFeed(); // back after a while: look for news
   const slide = slides[current];
   if (!slide || view !== 'videos') return;
   if (document.hidden) send(slide, 'pause');

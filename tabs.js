@@ -1,7 +1,7 @@
 'use strict';
 
 // The tabs above the feed. The ready-made ones come from videos.txt. What the user changes is saved on the phone:
-// ADDED: videos, as [{ url, tab }] (a plain link in lists saved by older versions).
+// ADDED: videos, as [{ url, tab, title }] (a plain link in lists saved by older versions).
 // TABS: { order: [id], removed: [id], mine: [{ id, name }], pages: { id: [link] } }.
 const ADDED = 'liortv.added';
 const TABS = 'liortv.tabs';
@@ -11,7 +11,8 @@ let ready = [];        // from the file: [{ id, name, pages, videos }]
 let loose = [];        // videos from the file that belong to no tab
 let fileFailed = false;
 let activeTab = ALL;
-const lastSeen = {};   // tab -> key of the video that was on screen
+let playlist = null;   // { name, items } while playing saved videos or search results instead of a tab
+let loadedAt = 0;
 
 /* ---------- saved on the phone ---------- */
 
@@ -25,14 +26,15 @@ function loadAdded() {
   const list = read(ADDED, []);
   return (Array.isArray(list) ? list : []).map((entry) => {
     const video = parseLink(entry.url || entry);
-    return video?.kind === 'video' ? { ...video, tab: entry.tab || '' } : null;
+    return video?.kind === 'video' ? { ...video, tab: entry.tab || '', title: entry.title || '', at: timeOf(video) } : null;
   }).filter(Boolean);
 }
-const saveAdded = (list) => write(ADDED, list.map(({ url, tab }) => ({ url, tab })));
+const saveAdded = (list) => write(ADDED, list.map(({ url, tab, title }) => ({ url, tab, title })));
 const loadTabs = () => ({ order: [], removed: [], mine: [], pages: {}, ...read(TABS, {}) });
 
 /* ---------- the list ---------- */
 
+// A line is a link, and for a video also its time and title: link | 2026-12-22T14:25Z | title
 function readList(text) {
   const tabs = [];
   const others = [];
@@ -43,9 +45,13 @@ function readList(text) {
       tab = start[1] ? { id: start[1], name: start[2] || start[1], pages: [], videos: [] } : null;
       if (tab) tabs.push(tab);
     } else if (line && !line.startsWith('#')) {
-      const item = parseLink(line);
+      const [address, when = '', ...title] = line.split(' | ');
+      const item = parseLink(address);
       if (item?.kind === 'page') tab?.pages.push(item);
-      else if (item) (tab ? tab.videos : others).push(item);
+      else if (item) {
+        Object.assign(item, { title: title.join(' '), at: Date.parse(when) || timeOf(item), from: tab?.name || '' });
+        (tab ? tab.videos : others).push(item);
+      }
     }
   }
   return { tabs, others };
@@ -63,19 +69,31 @@ async function loadShorts() {
 
 async function loadFile() {
   const shorts = loadShorts();
-  fileFailed = false;
   try {
-    const res = await fetch('videos.txt', { cache: 'no-store' });
+    const res = await fetch('videos.txt', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(res.status);
     const list = readList(await res.text());
+    for (const { id, videos: fresh } of await shorts) {
+      const tab = list.tabs.find((t) => t.id === id);
+      if (!tab || !fresh.length) continue;
+      fresh.forEach((video) => { video.from = tab.name; });
+      tab.videos = [...tab.videos.filter((v) => v.net !== 'youtube'), ...fresh];
+    }
     ready = list.tabs;
     loose = list.others;
-  } catch { fileFailed = true; return; }
-  for (const { id, videos: fresh } of await shorts) {
-    const tab = ready.find((t) => t.id === id);
-    if (tab && fresh.length) tab.videos = [...tab.videos.filter((v) => v.net !== 'youtube'), ...fresh];
-  }
+    loadedAt = Date.now();
+    fileFailed = false;
+  } catch { fileFailed = !ready.length; }
 }
+
+// Loads the list when there is none yet, or when it is old enough for new videos to have come out.
+let loading = null;
+function freshList() {
+  if (Date.now() - loadedAt < 10 * 60e3) return null;
+  loading ||= loadFile().finally(() => { loading = null; });
+  return loading;
+}
+
 // Every tab, in the user's order. Tabs that are new in the file come last.
 function everyTab() {
   const saved = loadTabs();
@@ -91,14 +109,6 @@ function everyTab() {
 const shownTabs = () => everyTab().filter((tab) => !tab.removed);
 const pagesOf = (tab) => [...tab.pages, ...tab.extra];
 
-// Spreads each network evenly, so that its videos don't come one after the other.
-function mixNets(list) {
-  const nets = {};
-  list.forEach((video) => (nets[video.net] ||= []).push(video));
-  return Object.values(nets)
-    .flatMap((group) => group.map((video, i) => ({ video, at: (i + 0.5) / group.length })))
-    .sort((a, b) => a.at - b.at).map(({ video }) => video);
-}
 // One from each list in turn.
 function takeTurns(lists) {
   const longest = Math.max(0, ...lists.map((list) => list.length));
@@ -109,65 +119,111 @@ function unique(list) {
   return list.filter((video) => !seen.has(video.key) && seen.add(video.key));
 }
 
-function itemsOf(id) {
+const newestFirst = (list) => [...list].sort((a, b) => (b.at || 0) - (a.at || 0));
+
+// All the tabs together: the newest day first, and within each day one video from each page in turn.
+function mixTabs(tabs) {
+  const now = Date.now();
+  const days = {};
+  tabs.forEach((tab, i) => newestFirst(tab.videos).forEach((video) => {
+    const day = Math.floor((now - (video.at || 0)) / 864e5);
+    ((days[day] ||= [])[i] ||= []).push(video);
+  }));
+  return Object.keys(days).sort((a, b) => a - b).flatMap((day) => takeTurns(days[day].filter(Boolean)));
+}
+
+// Every video of a tab, also the ones already watched.
+function wholeTab(id) {
   const added = loadAdded();
   const tabs = shownTabs();
   if (id === ALL) {
-    return unique([...added.filter((v) => !v.tab || tabs.some((tab) => tab.id === v.tab)),
-      ...takeTurns(tabs.map((tab) => mixNets(tab.videos))), ...loose]);
+    return unique([...added.filter((v) => !v.tab || tabs.some((tab) => tab.id === v.tab)), ...mixTabs(tabs), ...newestFirst(loose)]);
   }
   const tab = tabs.find((t) => t.id === id);
-  if (!tab) return [];
-  // At the end, the networks' own windows with the latest videos. Pages the user added always get a slide.
-  const pages = [...tab.extra, ...tab.pages.filter((page) => NETS[page.net].widget)];
-  return unique([...added.filter((v) => v.tab === id), ...mixNets(tab.videos), ...pages]);
+  return tab ? unique([...added.filter((v) => v.tab === id), ...newestFirst(tab.videos)]) : [];
+}
+
+// What the feed shows: without the watched ones, except the one being kept on screen.
+function itemsOf(id, keepKey) {
+  const list = wholeTab(id).filter((v) => showWatched || v.key === keepKey || !isWatched(v.key));
+  const tab = shownTabs().find((t) => t.id === id);
+  // Pages the user added always get a slide. At the end, the networks' own windows with the latest videos.
+  const widgets = tab ? tab.pages.filter((page) => NETS[page.net].widget) : [];
+  const end = wholeTab(id).length ? [{ kind: 'end', key: 'end' }] : [];
+  return unique([...list, ...(tab?.extra || []), ...end, ...widgets]);
 }
 
 /* ---------- the row of tabs ---------- */
 
+let shownRow = '';
 function renderTabs() {
   const tabs = shownTabs();
   if (activeTab !== ALL && !tabs.some((tab) => tab.id === activeTab)) activeTab = ALL;
-  const buttons = [{ id: ALL, name: 'הכול' }, ...tabs].map((tab) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'tab';
-    button.textContent = tab.name;
-    button.dataset.tab = tab.id;
-    button.setAttribute('aria-pressed', tab.id === activeTab);
-    button.addEventListener('click', () => {
-      unlockSound(); // this tap may also allow sound
-      if (tab.id !== activeTab) openTab(tab.id);
+  const row = [{ id: ALL, name: 'הכול' }, ...tabs.map(({ id, name }) => ({ id, name }))];
+  if (playlist) row.unshift({ id: 'list', name: playlist.name });
+  // The buttons are replaced only when the row really changes, so a tap is never lost in the middle.
+  if (shownRow !== JSON.stringify(row)) {
+    shownRow = JSON.stringify(row);
+    const buttons = row.map((tab) => {
+      const button = make('button', 'tab', tab.name);
+      button.type = 'button';
+      button.dataset.tab = tab.id;
+      button.addEventListener('click', () => {
+        unlockSound(); // this tap may also allow sound
+        if (button.getAttribute('aria-pressed') === 'true') return;
+        playlist = null;
+        openTab(tab.id);
+      });
+      return button;
     });
-    return button;
-  });
-  const plus = document.createElement('button');
-  plus.type = 'button';
-  plus.className = 'tab tab-add';
-  plus.setAttribute('aria-label', 'הוספת עמוד או סרטון');
-  plus.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
-  plus.addEventListener('click', openAdd);
-  $('tabs').replaceChildren(...buttons, plus);
+    const plus = make('button', 'tab tab-add');
+    plus.type = 'button';
+    plus.setAttribute('aria-label', 'הוספת עמוד או סרטון');
+    plus.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+    plus.addEventListener('click', openAdd);
+    $('tabs').replaceChildren(make('i', 'tab-light'), ...buttons, plus);
+  }
+  const chosen = playlist ? 'list' : activeTab;
+  for (const button of $('tabs').querySelectorAll('[data-tab]')) button.setAttribute('aria-pressed', button.dataset.tab === chosen);
+  lightTab();
+}
+
+// Slides the colored glass to the chosen tab, and brings that tab to the middle.
+// (Not with scrollIntoView: on iPhones it can move the whole page, and then taps miss the buttons.)
+function lightTab() {
+  const strip = $('tabs');
+  const button = strip.querySelector('[aria-pressed=true]');
+  if (!button || !button.offsetWidth) return;
+  const light = strip.querySelector('.tab-light');
+  light.style.width = `${button.offsetWidth}px`;
+  light.style.transform = `translateX(${button.offsetLeft}px)`;
+  const box = button.getBoundingClientRect();
+  const middle = strip.getBoundingClientRect();
+  strip.scrollBy({ left: box.left + box.width / 2 - middle.left - middle.width / 2, behavior: 'smooth' });
 }
 
 function openTab(id, startKey) {
-  if (videos[current]) lastSeen[activeTab] = videos[current].key;
   stopFeed();
-  activeTab = id;
-  videos = itemsOf(id);
+  if (!playlist) activeTab = id;
   renderTabs();
-  $('tabs').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  build(startKey || lastSeen[id]);
+  videos = playlist ? playlist.items : itemsOf(activeTab, startKey);
+  build(startKey);
   if (videos.length) return;
   feed.replaceChildren(fileFailed
-    ? notice('אין חיבור', 'רשימת הסרטונים לא נטענה. בדוק שיש אינטרנט, סגור את האפליקציה ופתח אותה שוב.')
+    ? notice('אין חיבור', 'רשימת הסרטונים לא נטענה. בדוק שיש אינטרנט, חזור למסך הבית והיכנס שוב.')
     : notice('אין כאן סרטונים', 'לחץ על הפלוס בסוף שורת הלשוניות והוסף עמוד או סרטון.'));
 }
 
+// Opens the feed on the first new video, or, after only a short break, on the one that was on screen.
 async function loadFeed() {
+  const keep = playlist?.start || (Date.now() - leftAt < 3 * 60e3 ? videos[current]?.key : undefined);
   renderTabs();
-  await loadFile();
-  openTab(activeTab);
+  const waiting = freshList();
+  if (waiting) {
+    if (!slides.length) feed.replaceChildren(make('div', 'spinner wait'));
+    await waiting;
+  }
+  if (view === 'videos') openTab(activeTab, keep);
 }
 
 /* ---------- adding a page or a video ---------- */
@@ -249,20 +305,23 @@ function addPage(page) {
   }
   if (!write(TABS, saved)) return fail(NO_ROOM);
   toast('העמוד נוסף');
+  playlist = null;
   openTab(id, target ? page.key : undefined);
   return true;
 }
 
 async function addVideo(video) {
   let tab = $('target').value;
+  const info = await lookUp(video);
   if (!tab) {
-    const author = (await findAuthor(video)).toLowerCase();
+    const author = info.author.toLowerCase();
     tab = author && shownTabs().find((t) => pagesOf(t).some((p) => p.net === video.net && p.handle.toLowerCase() === author))?.id;
   }
   if (!tab || tab === '-') tab = '';
   const others = loadAdded().filter((v) => v.key !== video.key);
-  if (!saveAdded([{ ...video, tab }, ...others])) return fail(NO_ROOM);
+  if (!saveAdded([{ ...video, tab, title: info.title }, ...others])) return fail(NO_ROOM);
   toast('הסרטון נוסף');
+  playlist = null;
   openTab(tab || ALL, video.key);
   return true;
 }
@@ -346,7 +405,7 @@ function renderManage() {
   $('mine').hidden = added.length === 0;
   $('mine-list').replaceChildren(...added.map((video) => {
     const where = tabs.find((tab) => tab.id === video.tab)?.name;
-    const li = row(`${NETS[video.net].name}${where ? ` · ${where}` : ''} · ${video.author ? `@${video.author}` : video.id}`,
+    const li = row(`${NETS[video.net].name}${where ? ` · ${where}` : ''} · ${video.title || (video.author ? `@${video.author}` : video.id)}`,
       actionButton('מחיקה', 'מחיקת הסרטון', () => {
         saveAdded(loadAdded().filter((v) => v.key !== video.key));
         changed = true;
@@ -363,5 +422,5 @@ $('edit').addEventListener('click', () => {
   $('pages-sheet').showModal();
 });
 $('pages-sheet').addEventListener('close', () => {
-  if (changed && view === 'videos') openTab(shownTabs().some((tab) => tab.id === activeTab) ? activeTab : ALL);
+  if (changed && view === 'videos') openTab(shownTabs().some((tab) => tab.id === activeTab) ? activeTab : ALL, videos[current]?.key);
 });

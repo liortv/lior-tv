@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lior TV</title>
-  <meta name="theme-color" content="#0B0B10">
+  <meta name="theme-color" content="#1B1436">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,17 +12,21 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body class="sound-on" data-screen="home">
+  <div id="safe"></div>
   <div class="backdrop"></div>
   <header>
     <button id="back" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg>
-      <span>בית</span>
+      <span id="back-text">בית</span>
     </button>
     <h1 id="title"></h1>
     <div class="actions">
+      <button id="find" type="button" aria-label="חיפוש">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      </button>
       <button id="sound" type="button" aria-label="השתקה">
         <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
       </button>
@@ -39,9 +43,19 @@
     <section id="home" class="screen">
       <div class="brand"><img src="logo.svg" alt=""><h1 dir="ltr">Lior TV</h1></div>
       <div id="tiles"></div>
+      <p id="version"></p>
     </section>
     <section id="videos" class="screen"><nav id="tabs" aria-label="עמודים"></nav><div id="feed" tabindex="0" aria-label="פיד הסרטונים"></div></section>
     <section id="exams" class="screen"><div id="exam-list"></div></section>
+    <section id="saved" class="screen"><div id="saved-list"></div></section>
+    <section id="search" class="screen">
+      <form id="search-form" role="search">
+        <label for="search-text">על מה לחפש סרטונים?</label>
+        <input id="search-text" type="search" enterkeyhint="search" autocomplete="off" placeholder="למשל: כדורגל">
+      </form>
+      <p id="search-count" role="status"></p>
+      <div id="search-list"></div>
+    </section>
     <section id="discover" class="screen">
       <div class="glass empty"><h2>בקרוב</h2><p>כאן יופיעו בכל יום סרטונים חדשים שמתאימים לך.</p></div>
     </section>
@@ -111,10 +125,11 @@
   </dialog>
 
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=9"></script>
-  <script src="app.js?v=9"></script>
-  <script src="tabs.js?v=9"></script>
-  <script src="exams.js?v=9"></script>
-  <script src="home.js?v=9"></script>
+  <script src="nets.js?v=10"></script>
+  <script src="app.js?v=10"></script>
+  <script src="tabs.js?v=10"></script>
+  <script src="exams.js?v=10"></script>
+  <script src="library.js?v=10"></script>
+  <script src="home.js?v=10"></script>
 </body>
 </html>

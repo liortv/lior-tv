@@ -134,13 +134,15 @@ async function resolveShort(short) {
   } catch { return null; }
 }
 
-// Which page a video came from, so it can join that page's tab.
-async function findAuthor(video) {
-  if (video.author || video.net !== 'youtube') return video.author;
+// Who made a video and what it is called. TikTok and YouTube tell, the others don't.
+async function lookUp(video) {
+  const base = { tiktok: `${TIKTOK}/oembed?`, youtube: `${YOUTUBE}/oembed?format=json&` }[video.net];
+  if (!base) return { author: video.author, title: '' };
   try {
-    const data = await (await fetch(`${YOUTUBE}/oembed?format=json&url=${encodeURIComponent(video.url)}`)).json();
-    return parseLink(data.author_url)?.handle || '';
-  } catch { return ''; }
+    const res = await fetch(`${base}url=${encodeURIComponent(video.url)}`, { signal: AbortSignal.timeout(5000) });
+    const data = await res.json();
+    return { author: video.author || parseLink(data.author_url)?.handle || '', title: data.title || '' };
+  } catch { return { author: video.author, title: '' }; }
 }
 
 /* ---------- players ---------- */
@@ -180,3 +182,34 @@ const PLAYERS = {
     },
   },
 };
+
+/* ---------- when a video was published ---------- */
+
+// TikTok, Instagram and X hide the time inside the video's number. For the others it comes from the list.
+function timeOf(video) {
+  try {
+    if (video.net === 'tiktok') return Number(BigInt(video.id) >> 32n) * 1000;
+    if (video.net === 'x') return Number(BigInt(video.id) >> 22n) + 1288834974657;
+    if (video.net === 'instagram') {
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+      const number = [...video.id.slice(0, 11)].reduce((sum, c) => sum * 64n + BigInt(letters.indexOf(c)), 0n);
+      return Number(number >> 23n) + 1314220021721;
+    }
+  } catch { /* unknown */ }
+  return 0;
+}
+
+function ageText(at) {
+  if (!at) return 'תאריך לא ידוע';
+  const minutes = Math.floor((Date.now() - at) / 6e4);
+  const say = (n, one, two, many) => `לפני ${n === 1 ? one : n === 2 ? two : `${n} ${many}`}`;
+  if (minutes < 1) return 'עכשיו';
+  if (minutes < 60) return say(minutes, 'דקה', 'שתי דקות', 'דקות');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return say(hours, 'שעה', 'שעתיים', 'שעות');
+  const days = Math.floor(hours / 24);
+  if (days < 7) return say(days, 'יום', 'יומיים', 'ימים');
+  if (days < 30) return say(Math.floor(days / 7), 'שבוע', 'שבועיים', 'שבועות');
+  if (days < 365) return say(Math.floor(days / 30), 'חודש', 'חודשיים', 'חודשים');
+  return say(Math.floor(days / 365), 'שנה', 'שנתיים', 'שנים');
+}
