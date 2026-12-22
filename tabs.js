@@ -9,6 +9,7 @@ const ALL = 'all';
 
 let ready = [];        // from the file: [{ id, name, pages, videos }]
 let loose = [];        // videos from the file that belong to no tab
+let discoverPool = []; // videos from other channels, for the Discover screen: a video also has a topic
 let fileFailed = false;
 let activeTab = ALL;
 let playlist = null;   // { name, items } while playing saved videos or search results instead of a tab
@@ -49,7 +50,9 @@ function readList(text) {
       const item = parseLink(address);
       if (item?.kind === 'page') tab?.pages.push(item);
       else if (item) {
-        Object.assign(item, { title: title.join(' '), at: Date.parse(when) || timeOf(item), from: tab?.name || '' });
+        const channel = tab?.id.startsWith('new-') ? title.pop() : '';
+        if (channel) item.topic = tab.name;
+        Object.assign(item, { title: title.join(' '), at: Date.parse(when) || timeOf(item), from: channel || tab?.name || '' });
         (tab ? tab.videos : others).push(item);
       }
     }
@@ -73,7 +76,10 @@ async function loadFile() {
     const res = await fetch('videos.txt', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(res.status);
     const list = readList(await res.text());
-    for (const { id, videos: fresh } of await shorts) {
+    const shortsTabs = await shorts;
+    const strangers = shortsTabs.filter((tab) => tab.id.startsWith('new-')).flatMap((tab) => tab.videos);
+    if (strangers.length) discoverPool = strangers;
+    for (const { id, videos: fresh } of shortsTabs) {
       const tab = list.tabs.find((t) => t.id === id);
       if (!tab || !fresh.length) continue;
       fresh.forEach((video) => { video.from = tab.name; });
@@ -83,6 +89,7 @@ async function loadFile() {
     loose = list.others;
     loadedAt = Date.now();
     fileFailed = false;
+    seedPast();
   } catch { fileFailed = !ready.length; }
 }
 

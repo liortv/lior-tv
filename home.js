@@ -1,16 +1,18 @@
 'use strict';
 
-const VERSION = 11;
+const VERSION = 12;
 
 // The buttons on the home screen. To add one, add a line here and a <section class="screen"> with the same id in index.html.
 const TILES = [
   { screen: 'videos', title: 'סרטונים', text: () => 'הפיד שלך', wide: true, icon: '<path d="M8 5.5v13l10.5-6.5z"/>' },
-  { screen: 'exams', title: 'לוח מבחנים', text: nextExam, icon: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2 2 4-4"/>' },
+  { screen: 'discover', title: 'גלה', text: discoverCount, icon: '<circle cx="12" cy="12" r="8.500"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>' },
+  { screen: 'history', title: 'היסטוריה', text: () => 'מה שכבר היה', icon: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4.500v4h4M12 8v4.500l3 1.800"/>' },
+  { screen: 'exams', title: 'לוח מבחנים', text: nextExam, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
   { screen: 'saved', title: 'מועדפים', text: savedCount, icon: '<path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-4.300L6 20V5.500a1 1 0 0 1 1-1z"/>' },
   { screen: 'search', title: 'חיפוש', text: () => 'סרטונים לפי מילה', icon: '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>' },
-  { screen: 'discover', title: 'גלה', text: () => 'בקרוב', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>' },
-  { screen: 'requests', title: 'בקשות', text: requestCount, wide: true, low: true, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
+  { screen: 'requests', title: 'בקשות', text: requestCount, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
 ];
+const OTHER_TITLES = { settings: 'הגדרות' }; // screens that open from another button
 
 function nextExam() {
   const [exam] = upcoming();
@@ -27,7 +29,7 @@ function renderHome() {
   celebrate();
   if (!$('tiles').children.length) {
     $('tiles').append(...TILES.map((tile) => {
-      const button = make('button', `glass tile${tile.wide ? ' wide' : ''}${tile.low ? ' low' : ''}`);
+      const button = make('button', `glass tile${tile.wide ? ' wide' : ''}`);
       button.type = 'button';
       button.dataset.screen = tile.screen;
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${tile.icon}</svg>`;
@@ -67,13 +69,17 @@ function display(screen, back = false) {
   const before = view;
   view = screen;
   document.body.dataset.screen = screen;
-  $('title').textContent = TILES.find((tile) => tile.screen === screen)?.title || '';
+  document.querySelectorAll('.screen').forEach((section) => section.classList.toggle('open', section.id === screen));
+  $('title').textContent = TILES.find((tile) => tile.screen === screen)?.title || OTHER_TITLES[screen] || '';
   $('back-text').textContent = trail.length > 1 ? 'חזרה' : 'בית';
   if (screen === 'home') renderHome();
   if (screen === 'exams') renderExams();
   if (screen === 'saved') renderSaved();
   if (screen === 'search') renderSearch();
   if (screen === 'requests') renderRequests();
+  if (screen === 'history') { historyShown = 60; renderHistory(); }
+  if (screen === 'discover') renderDiscover();
+  if (screen === 'settings') renderSettings();
   if (before !== screen) glide(before, screen, back);
   if (before === 'videos' && screen !== 'videos') { stopFeed(); watchMemory(false); }
   if (screen === 'videos' && before !== 'videos') startFeed();
@@ -104,7 +110,7 @@ function glide(from, to, back) {
 
   const w = innerWidth;
   const h = inner.offsetHeight;
-  const tile = $('tiles').querySelector(`[data-screen="${back ? from : to}"]`)?.getBoundingClientRect();
+  const tile = $('home').querySelector(`[data-screen="${back ? from : to}"]`)?.getBoundingClientRect();
   const box = tile?.width ? tile : { left: w * 0.3, right: w * 0.7, top: h * 0.35, bottom: h * 0.65 };
   const small = `inset(${box.top}px ${w - box.right}px ${h - box.bottom}px ${box.left}px round 28px)`;
   const full = 'inset(0px 0px 0px 0px round 0px)';
@@ -141,6 +147,7 @@ document.addEventListener('pointerdown', (event) => {
   const size = Math.max(box.width, box.height) * 2.2;
   bubble.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - box.left - size / 2}px;top:${event.clientY - box.top - size / 2}px`;
   target.append(bubble);
+  target.animate([{ scale: 1 }, { scale: 0.94, offset: 0.2 }, { scale: 1.05, offset: 0.55 }, { scale: 0.99, offset: 0.8 }, { scale: 1 }], { duration: 480, easing: 'ease-out' });
   setTimeout(() => bubble.remove(), 650);
 }, { passive: true });
 
@@ -153,7 +160,9 @@ document.addEventListener('visibilitychange', () => {
   fitScreen();
   if (view === 'home') renderHome();
   if (view === 'exams') renderExams();
+  if (view === 'discover') renderDiscover();
 });
+$('gear').addEventListener('click', () => go('settings'));
 
 // Without a touch listener, iPhones don't show the press animation.
 document.addEventListener('touchstart', () => {}, { passive: true });

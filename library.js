@@ -14,9 +14,11 @@ const isWatched = (key) => watched.has(key);
 // A video counts as watched after three seconds on screen.
 function watchSeen(video) {
   clearTimeout(seenTimer);
-  if (video.kind !== 'video' || isWatched(video.key)) return;
+  if (video.kind !== 'video') return;
   seenTimer = setTimeout(() => {
     if (document.hidden) return;
+    noteWatched(video);
+    if (isWatched(video.key)) return;
     watched.add(video.key);
     write(WATCHED, [...watched].slice(-3000));
     logWatched(video);
@@ -37,17 +39,21 @@ function endCard() {
 
 /* ---------- saved ---------- */
 
+// What is kept of a video in the lists on the phone, and back to a full video.
+const pack = ({ url, title, from, at, topic }) => ({ url, title, from, at, topic });
+function unpack(entry) {
+  const video = parseLink(entry.url);
+  return video?.kind === 'video' ? { ...entry, ...video, at: entry.at || timeOf(video) } : null;
+}
+
 function loadSaved() {
   const list = read(SAVED, []);
-  return (Array.isArray(list) ? list : []).map((entry) => {
-    const video = parseLink(entry.url);
-    return video?.kind === 'video' ? { ...video, title: entry.title, from: entry.from, at: entry.at || timeOf(video) } : null;
-  }).filter(Boolean);
+  return (Array.isArray(list) ? list : []).map(unpack).filter(Boolean);
 }
 function setSaved(video, on) {
   const rest = loadSaved().filter((v) => v.key !== video.key);
   const list = on ? [video, ...rest] : rest;
-  return write(SAVED, list.map(({ url, title, from, at }) => ({ url, title, from, at })));
+  return write(SAVED, list.map(pack));
 }
 
 const BOOKMARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-4.300L6 20V5.500a1 1 0 0 1 1-1z"/></svg>';
@@ -75,14 +81,29 @@ function playList(name, items, key) {
   go('videos');
 }
 
-function videoRow(video, name, list) {
+// YouTube has a picture for every video. The other networks don't give one, so their icon is shown.
+function picture(video) {
+  const box = make('span', `picture ${video.net}`);
+  box.innerHTML = netIcon(video.net);
+  if (video.net === 'youtube') {
+    const img = make('img');
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+    img.addEventListener('error', () => img.remove());
+    box.append(img);
+  }
+  return box;
+}
+
+function videoRow(video, name, list, about = '') {
   const li = make('li', 'video-row');
   const open = make('button', 'row-open');
   open.type = 'button';
-  open.innerHTML = netIcon(video.net);
+  open.append(picture(video));
   const words = make('span', 'row-words');
   const where = video.from || (video.author ? `@${video.author}` : NETS[video.net].name);
-  words.append(make('strong', '', video.title || `סרטון מ${NETS[video.net].name}`), make('small', '', `${where} · ${ageText(video.at)}`));
+  words.append(make('strong', '', video.title || `סרטון מ${NETS[video.net].name}`), make('small', '', `${where} · ${ageText(video.at)}${about}`));
   open.append(words);
   open.addEventListener('click', () => playList(name, list, video.key));
   li.append(open);
@@ -146,11 +167,23 @@ function subjectOf(text) {
   return subject && new RegExp(`(?:^|[^א-ת\\w])[והבלמשכ]{0,2}(?:${plain(SUBJECTS[subject])})(?![א-ת\\w])`);
 }
 
+// Which subjects a video is about, by the words in its title and by its channel.
+const patterns = Object.keys(SUBJECTS).map((name) => [name, plain(name), subjectOf(name)]);
+function subjectsIn(video) {
+  const title = plain(video.title);
+  // (An "episode" of a sports podcast is not a series.)
+  const found = patterns.filter(([name, word, words]) => (title.includes(word) || words.test(title)) && !(name === 'סדרות' && video.topic)).map(([name]) => name);
+  if (video.topic && video.topic !== 'חדשות' && !found.includes(video.topic)) found.push(video.topic);
+  // Football and basketball are named by themselves, so sport is only what is left.
+  const exact = found.includes('כדורגל') || found.includes('כדורסל');
+  return exact ? found.filter((name) => name !== 'ספורט') : found;
+}
+
 function search(text) {
   const related = subjectOf(text);
   const words = plain(text).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  const everything = unique([...loadAdded(), ...shownTabs().flatMap((tab) => tab.videos), ...loose, ...loadSaved()]);
+  const everything = unique([...loadAdded(), ...shownTabs().flatMap((tab) => tab.videos), ...discoverPool, ...loose, ...loadSaved()]);
   return newestFirst(everything.filter((video) => {
     const about = plain(`${video.title} ${video.from} ${video.author}`);
     return words.every((word) => about.includes(word)) || Boolean(related?.test(plain(video.title)));

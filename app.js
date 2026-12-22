@@ -109,7 +109,7 @@ function makeSlide(video, i) {
     badge.innerHTML = netIcon(video.net);
     badge.append(ageText(video.at));
     badge.setAttribute('aria-label', `${NETS[video.net].name}, ${ageText(video.at)}`);
-    el.append(badge, saveButton(video));
+    el.append(badge, saveButton(video), likeButton(video));
   }
   return slide;
 }
@@ -249,6 +249,7 @@ function show(index) {
   const jump = Math.abs(index - current) > 1;
   current = index;
   place(jump);
+  noteShown(slide.video);
   watchSeen(slide.video);
   userPaused = false;
   clearTimeout(soundTimer);

@@ -198,7 +198,7 @@ function logWatched(video) {
   const from = video.from || tab || (video.author ? `@${video.author}` : NETS[video.net].name);
   const oldest = addDays(dayKey(), -21);
   const log = read(LOG, []).filter((entry) => entry.day >= oldest);
-  write(LOG, [...log, { day: dayKey(), from, title: (video.title || '').slice(0, 120) }]);
+  write(LOG, [...log, { day: dayKey(), from, title: (video.title || '').slice(0, 120), topic: video.topic }]);
 }
 function weekVideos(start) {
   const end = addDays(start, 7);
@@ -210,18 +210,10 @@ function ranked(names) {
   names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
-// The subjects are recognized from words in the titles, with the same lists the search uses.
+// The subjects of the videos, the most common first.
 function topicsOf(list) {
-  const titles = list.map((entry) => plain(entry.title));
-  return Object.keys(SUBJECTS).map((name) => {
-    const words = subjectOf(name);
-    // Sport contains football and basketball, so by itself it counts only the rest.
-    const inside = name === 'ספורט' ? ['כדורגל', 'כדורסל'].map((n) => [plain(n), subjectOf(n)]) : [];
-    const about = (title) => (title.includes(plain(name)) || words.test(title)) && !inside.some(([n, w]) => title.includes(n) || w.test(title));
-    return [name, titles.filter(about).length];
-  }).filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1]);
+  return ranked(list.flatMap(subjectsIn)).filter(([, count]) => count > 1);
 }
-
 function ranking(list) {
   const ol = make('ol', 'ranking');
   const most = list[0]?.[1] || 1;
