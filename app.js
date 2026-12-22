@@ -1,15 +1,13 @@
 'use strict';
 
-const STORE = 'liortv.added';
-const SITE = 'https://www.tiktok.com';
-const PLAYER = SITE;
 const $ = (id) => document.getElementById(id);
 const feed = $('feed');
 
-let videos = [];      // [{ id, url }]
+let videos = [];      // the videos of the open tab, as parseLink returns them
 let slides = [];      // one entry per video: { video, el, frame, ready, state, muted }
 let current = -1;
 const AHEAD = 5;       // how many videos to load in advance
+const AHEAD_MANUAL = 2; // the same, for players that don't start by themselves
 let soundOn = true;
 let unlocked = false;  // browsers allow sound only after the first touch
 let unlockedAt = 0;
@@ -18,53 +16,7 @@ let userPaused = false;
 let soundTimer = 0;
 let view = 'home';     // the screen being shown
 
-
-/* ---------- links ---------- */
-
-function parseLink(text) {
-  const m = String(text).match(/tiktok\.com\/(?:(@[\w.-]*)\/)?(?:video|photo|player\/v1|embed(?:\/v2)?)\/(\d{15,21})/i);
-  if (!m) return null;
-  return { id: m[2], url: `${SITE}/${m[1] || '@'}/video/${m[2]}` };
-}
-
-function shortLink(text) {
-  const m = String(text).match(/(?:https?:\/\/)?((?:vm|vt)\.tiktok\.com\/[\w-]+|(?:www\.)?tiktok\.com\/t\/[\w-]+)/i);
-  return m ? `https://${m[1]}/` : null;
-}
-
-// Links copied on a phone are short and hide the video number, so they need a lookup.
-async function resolveShort(url) {
-  try {
-    const data = await (await fetch(`${SITE}/oembed?url=${encodeURIComponent(url)}`)).json();
-    return /^\d{15,21}$/.test(data.embed_product_id) ? parseLink(`tiktok.com/@/video/${data.embed_product_id}`) : null;
-  } catch { return null; }
-}
-function loadAdded() {
-  try {
-    const list = JSON.parse(localStorage.getItem(STORE)) || [];
-    return list.map(parseLink).filter(Boolean);
-  } catch { return []; }
-}
-function saveAdded(list) {
-  try { localStorage.setItem(STORE, JSON.stringify(list.map((v) => v.url))); return true; }
-  catch { return false; }
-}
-
 /* ---------- feed ---------- */
-
-async function loadVideos() {
-  let fromFile = [];
-  let failed = false;
-  try {
-    const res = await fetch('videos.txt', { cache: 'no-store' });
-    if (!res.ok) throw new Error(res.status);
-    fromFile = (await res.text()).split(/\r?\n/)
-      .filter((line) => !line.trim().startsWith('#')).map(parseLink).filter(Boolean);
-  } catch { failed = true; }
-  const seen = new Set();
-  videos = [...loadAdded(), ...fromFile].filter((v) => !seen.has(v.id) && seen.add(v.id));
-  return failed;
-}
 
 function notice(title, text) {
   const box = document.createElement('div');
@@ -77,7 +29,7 @@ function notice(title, text) {
   return box;
 }
 
-function build(startId) {
+function build(startKey) {
   feed.replaceChildren();
   current = -1;
   const track = document.createElement('div');
@@ -90,14 +42,26 @@ function build(startId) {
     const el = document.createElement('section');
     el.className = 'slide';
     el.style.zIndex = videos.length - i;
-    el.innerHTML = '<div class="cover"></div><div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint"></div>';
-    const slide = { video, el, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 };
-    el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
+    const manual = !NETS[video.net].api;
+    el.classList.add(video.net);
+    el.classList.toggle('manual', manual && video.kind === 'video');
+    const slide = { video, el, manual, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 };
+    if (video.kind === 'page') el.append(pageCard(video));
+    else {
+      el.innerHTML = '<div class="cover"></div><div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint"></div>';
+      el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
+      const badge = document.createElement('div');
+      badge.className = 'badge';
+      badge.innerHTML = netIcon(video.net);
+      badge.setAttribute('role', 'img');
+      badge.setAttribute('aria-label', NETS[video.net].name);
+      el.append(badge);
+    }
     track.append(stop, el);
     return slide;
   });
   feed.append(track);
-  const start = Math.max(0, videos.findIndex((v) => v.id === startId));
+  const start = Math.max(0, videos.findIndex((v) => v.key === startKey));
   if (slides.length && view === 'videos') {
     feed.scrollTop = start * feed.clientHeight;
     show(start);
@@ -105,32 +69,70 @@ function build(startId) {
   }
 }
 
+// What a page's slide shows: the network's own window with the page's latest videos, if it has one.
+function pageCard(page) {
+  const net = NETS[page.net];
+  const card = document.createElement('div');
+  card.className = 'page-card';
+  const head = document.createElement('h2');
+  head.innerHTML = netIcon(page.net);
+  head.append(`${net.name} · `);
+  const name = document.createElement('bdi');
+  name.textContent = page.handle.replace(/^@/, '');
+  head.append(name);
+  const text = document.createElement('p');
+  text.textContent = net.widget
+    ? 'אלה הסרטונים האחרונים בעמוד. הקשה על סרטון פותחת אותו.'
+    : `${net.name} לא נותנת לאפליקציה את רשימת הסרטונים של העמוד. אפשר לפתוח את העמוד, להעתיק קישור לסרטון ולהוסיף אותו בכפתור הפלוס.`;
+  const open = document.createElement('a');
+  open.href = page.url;
+  open.target = '_blank';
+  open.rel = 'noopener';
+  open.textContent = 'פתיחת העמוד';
+  card.append(head, text, open);
+  return card;
+}
+
 function mount(slide) {
   if (slide.frame) return;
+  const { video } = slide;
+  const net = NETS[video.net];
+  const isPage = video.kind === 'page';
+  if (isPage && !net.widget) return;
   const frame = document.createElement('iframe');
-  // Without autoplay=1 the player shows a still picture and ignores commands until it is touched.
-  const options = 'autoplay=1&controls=1&fullscreen_button=0&timestamp=0&play_button=0&loop=1&rel=0&muted=1&description=0&music_info=0&native_context_menu=0';
-  frame.src = `${PLAYER}/player/v1/${slide.video.id}?${options}`;
+  frame.src = isPage ? net.widget(video.handle) : net.player(video);
   frame.allow = 'autoplay; encrypted-media; fullscreen';
-  frame.title = 'סרטון טיקטוק';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses to play without it
+  frame.title = isPage ? `העמוד ב${net.name}` : `סרטון מ${net.name}`;
   slide.frame = frame;
   slide.since = Date.now();
-  slide.el.prepend(frame);
+  if (isPage) slide.el.querySelector('.page-card').append(frame);
+  else slide.el.prepend(frame);
+  const { greet } = PLAYERS[video.net] || {};
+  if (greet && !isPage) {
+    slide.greeting = setInterval(() => {
+      if (slide.ready || slide.frame !== frame) clearInterval(slide.greeting);
+      else greet(frame);
+    }, 250);
+  }
 }
 
 function unmount(slide) {
+  clearInterval(slide.greeting);
   if (slide.frame) slide.frame.remove();
   slide.el.querySelector('.notice')?.remove();
   slide.el.classList.remove('direct', 'soundtap', 'askSound', 'paused', 'covered');
-  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 });
+  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0, busy: false });
 }
 
 function send(slide, type) {
-  if (slide.ready) slide.frame.contentWindow.postMessage({ 'x-tiktok-player': true, type }, PLAYER);
+  if (slide.ready) PLAYERS[slide.video.net].send(slide.frame, type);
 }
 
 function play(slide) {
   slide.wanted = true;
+  if (slide.manual || slide.video.kind === 'page') return manualHint(slide);
+  slide.wantedAt = Date.now();
   const isCurrent = slide === slides[current];
   const loud = soundOn && unlocked && isCurrent && !slide.refused;
   send(slide, loud ? 'unMute' : 'mute');
@@ -139,6 +141,13 @@ function play(slide) {
     slide.loudAt = Date.now();
     checkSound(slide);
   } else if (soundOn && isCurrent && !slide.refused) askForSound(slide);
+}
+
+// These players start only when their own button is touched. The hint says so once per slide.
+function manualHint(slide) {
+  if (!slide.manual || slide.video.kind === 'page') return;
+  slide.el.querySelector('.hint').textContent = 'הקש על ▶ כדי להפעיל. מחליקים בקצוות';
+  slide.el.classList.add('direct');
 }
 
 function askForSound(slide) {
@@ -178,6 +187,7 @@ function show(index) {
     before.el.classList.remove('direct', 'soundtap', 'askSound', 'paused');
     before.refused = 0;
     send(before, 'mute');
+    if (!PLAYERS[before.video.net] || before.video.kind === 'page') unmount(before); // no other way to stop it
   }
   if (slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
   mount(slide);
@@ -187,7 +197,7 @@ function show(index) {
 // After the swipe ends: keep the previous video and the next ones, remove the rest.
 function settle() {
   slides.forEach((slide, i) => {
-    if (i < current - 1 || i > current + AHEAD) {
+    if (i < current - 1 || i > current + reach(slide)) {
       unmount(slide);
       slide.tries = 0;
     }
@@ -196,15 +206,18 @@ function settle() {
   preload();
 }
 
+const usesApi = (slide) => !slide.manual && slide.video.kind === 'video';
+const reach = (slide) => (usesApi(slide) ? AHEAD : AHEAD_MANUAL);
+
 // Loads the coming videos one after the other, nearest first, so they don't slow down the one playing.
 // If TikTok says it is overloaded, stop asking for more.
 function preload() {
   clearTimeout(preloadTimer);
   const coming = slides.slice(current, current + 1 + AHEAD);
-  if (coming.some((slide) => slide.el.querySelector('.notice'))) return;
-  const next = coming.find((slide) => !slide.frame);
+  if (coming.some((slide) => slide.busy)) return;
+  const next = coming.find((slide, i) => !slide.frame && i <= reach(slide) && (slide.video.kind === 'video' || NETS[slide.video.net].widget));
   if (!next) return;
-  const loading = coming.find((slide) => slide.frame && !slide.ready);
+  const loading = coming.find((slide) => slide.frame && usesApi(slide) && !slide.ready);
   if (loading && Date.now() - loading.since < 2500) {
     preloadTimer = setTimeout(preload, 500);
     return;
@@ -219,7 +232,13 @@ const PATIENCE = [4000, 6000, 8000]; // how long to wait on each try
 function rescue() {
   if (document.hidden) return;
   slides.forEach((slide, i) => {
-    if (!slide.frame || slide.ready || slide.el.querySelector('.notice')) return;
+    if (!slide.frame || !usesApi(slide) || slide.el.querySelector('.notice')) return;
+    if (slide.ready) {
+      // Ready, but the phone didn't let it start by itself.
+      const idle = slide.wanted && (slide.state === -1 || slide.state === 5);
+      if (i === current && idle && Date.now() - slide.wantedAt > 4000) needsTap(slide);
+      return;
+    }
     const tries = slide.tries || 0;
     if (Date.now() - slide.since < PATIENCE[Math.min(tries, 2)]) return;
     if (i === current && slide.alive) needsTap(slide);
@@ -289,25 +308,28 @@ function soundRefused(slide) {
 }
 
 window.addEventListener('message', (event) => {
-  if (event.origin !== PLAYER) return;
   const slide = slides.find((s) => s.frame && s.frame.contentWindow === event.source);
-  if (!slide) return;
+  const player = slide && slide.video.kind === 'video' && PLAYERS[slide.video.net];
+  if (!player || event.origin !== player.origin) return;
   slide.alive = true;
   let data = event.data;
   if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }
-  if (!data || !data['x-tiktok-player']) return;
-  const isCurrent = slide === slides[current];
+  if (!data) return;
+  player.read(data, slide).forEach(([type, value]) => heard(slide, type, value));
+});
 
-  if (data.type === 'onPlayerReady') {
+function heard(slide, type, value) {
+  const isCurrent = slide === slides[current];
+  if (type === 'ready') {
     slide.ready = true;
     slide.tries = 0;
     slide.el.classList.remove('direct');
     slide.el.querySelector('.notice')?.remove(); // it was only slow
     if (slide.wanted) play(slide); else send(slide, 'mute');
     preload();
-  } else if (data.type === 'onStateChange') {
-    slide.state = data.value;
-    if (data.value === 1) {
+  } else if (type === 'state') {
+    slide.state = value;
+    if (value === 1) {
       if (slide.wanted) slide.el.classList.remove('direct', 'paused', 'covered');
       else send(slide, 'pause');
       // A new player mutes itself as it starts, even if sound was already turned on.
@@ -316,29 +338,33 @@ window.addEventListener('message', (event) => {
         send(slide, 'unMute');
         checkSound(slide);
       }
-    } else if (data.value === 2) {
+    } else if (value === 0 && slide.video.net === 'youtube' && slide.wanted) {
+      send(slide, 'play'); // from the start again
+    } else if (value === 2) {
       // While paused, TikTok fills the player with "More videos". The cover hides it.
       slide.el.classList.add('covered');
       if (isCurrent && slide.wanted && soundOn && unlocked && !slide.refused && Date.now() - (slide.loudAt || 0) < 1500) soundRefused(slide);
       else if (isCurrent) slide.el.classList.add('paused'); // also when a tap on likes opened TikTok
     }
-  } else if (data.type === 'onMute') {
-    slide.muted = Boolean(data.value);
+  } else if (type === 'muted') {
+    slide.muted = value;
     if (!slide.muted && isCurrent) {
       slide.refused = 0;
       slide.el.classList.remove('soundtap', 'askSound');
     }
-  } else if (data.type === 'onPlayerError') {
-    if (data.value?.errorCode !== 3002) showError(slide, data.value?.errorCode);
+  } else if (type === 'error') {
+    if (slide.video.net !== 'tiktok' || value !== 3002) showError(slide, value);
     else if (isCurrent) needsTap(slide);
   }
-});
+}
 function showError(slide, code) {
   if (slide.el.querySelector('.notice')) return;
-  const busy = code >= 2000 && code < 3000;
+  const { name } = NETS[slide.video.net];
+  const busy = slide.video.net === 'tiktok' && code >= 2000 && code < 3000;
+  slide.busy = busy;
   const box = busy
     ? notice('טיקטוק עמוסה כרגע', 'היא מגבילה כמה סרטונים אפשר לטעון. חכה דקה ונסה שוב.')
-    : notice('הסרטון לא נטען', 'ייתכן שהוא נמחק, שהוא פרטי או שיש בעיית חיבור. אפשר להחליק לסרטון הבא.');
+    : notice('הסרטון לא נטען', 'ייתכן שהוא נמחק, שהוא פרטי, שהיוצר לא מרשה להציג אותו מחוץ לרשת או שיש בעיית חיבור. אפשר להחליק לסרטון הבא.');
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = 'ניסיון נוסף';
@@ -347,7 +373,7 @@ function showError(slide, code) {
   link.href = slide.video.url;
   link.target = '_blank';
   link.rel = 'noopener';
-  link.textContent = 'פתיחה בטיקטוק';
+  link.textContent = `פתיחה ב${name}`;
   box.append(retry, link);
   slide.el.append(box);
 }
@@ -375,7 +401,7 @@ window.addEventListener('resize', measure);
 // Players exist only while the feed is open, so nothing plays or downloads behind the other screens.
 function startFeed() {
   measure();
-  if (!slides.length) return refresh();
+  if (!slides.length) return loadFeed();
   const index = Math.max(0, current);
   current = -1;
   feed.scrollTop = index * feed.clientHeight;
@@ -387,7 +413,7 @@ function stopFeed() {
   slides.forEach((slide) => { unmount(slide); slide.tries = 0; });
 }
 document.addEventListener('keydown', (event) => {
-  if (view !== 'videos' || $('sheet').open) return;
+  if (view !== 'videos' || document.querySelector('dialog[open]')) return;
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (!step) return;
   event.preventDefault();
@@ -431,83 +457,3 @@ $('sound').addEventListener('click', () => {
   userPaused = false;
   play(slide);
 });
-function renderMine() {
-  const added = loadAdded();
-  $('mine').hidden = added.length === 0;
-  $('mine-list').replaceChildren(...added.map((video) => {
-    const li = document.createElement('li');
-    const name = document.createElement('span');
-    name.dir = 'ltr';
-    name.textContent = video.url.replace(`${SITE}/`, '').replace(/^@\/video\//, '').replace('/video/', ' · ');
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'הסרה';
-    remove.addEventListener('click', async () => {
-      saveAdded(loadAdded().filter((v) => v.id !== video.id));
-      const watching = videos[current]?.id;
-      await refresh(watching);
-      renderMine();
-    });
-    li.append(name, remove);
-    return li;
-  }));
-}
-
-$('add').addEventListener('click', () => {
-  if (slides[current]) send(slides[current], 'pause');
-  $('link').value = '';
-  $('form-msg').textContent = '';
-  renderMine();
-  $('sheet').showModal();
-  $('link').focus();
-});
-$('close').addEventListener('click', () => $('sheet').close());
-$('sheet').addEventListener('click', (event) => { if (event.target === $('sheet')) $('sheet').close(); });
-$('sheet').addEventListener('close', () => {
-  if (view === 'videos' && slides[current] && !userPaused) play(slides[current]);
-});
-
-$('add-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const text = $('link').value.trim();
-  const msg = $('form-msg');
-  msg.textContent = '';
-  let video = parseLink(text);
-  const short = video ? null : shortLink(text);
-  if (!video && !short) {
-    msg.textContent = text ? 'זה לא נראה כמו קישור לסרטון טיקטוק.' : 'הדבק כאן קישור לסרטון.';
-    return;
-  }
-  if (short) {
-    $('submit').disabled = true;
-    $('submit').textContent = 'בודק את הקישור…';
-    video = await resolveShort(short);
-    $('submit').disabled = false;
-    $('submit').textContent = 'הוספה לפיד';
-    if (!video) {
-      msg.textContent = 'לא הצלחתי לפענח את הקישור המקוצר. צריך קישור מלא, כזה שכתוב בו video ומספר ארוך.';
-      return;
-    }
-  }
-  if (!videos.some((v) => v.id === video.id)) {
-    if (!saveAdded([video, ...loadAdded()])) {
-      msg.textContent = 'הטלפון לא מאפשר לשמור. בדוק שאתה לא בגלישה פרטית.';
-      return;
-    }
-    toast('הסרטון נוסף לפיד');
-  } else {
-    toast('הסרטון כבר נמצא בפיד');
-  }
-  await refresh(video.id);
-  $('sheet').close();
-});
-
-async function refresh(startId) {
-  const failed = await loadVideos();
-  build(startId);
-  if (!videos.length) {
-    feed.replaceChildren(failed
-      ? notice('אין חיבור', 'רשימת הסרטונים לא נטענה. בדוק שיש אינטרנט, סגור את האפליקציה ופתח אותה שוב.')
-      : notice('הפיד ריק', 'לחץ על הפלוס למעלה והדבק קישור לסרטון.'));
-  }
-}

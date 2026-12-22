@@ -1,0 +1,348 @@
+'use strict';
+
+// The tabs above the feed. The ready-made ones come from videos.txt. What the user changes is saved on the phone:
+// ADDED: videos, as [{ url, tab }] (a plain link in lists saved by older versions).
+// TABS: { order: [id], removed: [id], mine: [{ id, name }], pages: { id: [link] } }.
+const ADDED = 'liortv.added';
+const TABS = 'liortv.tabs';
+const ALL = 'all';
+
+let ready = [];        // from the file: [{ id, name, pages, videos }]
+let loose = [];        // videos from the file that belong to no tab
+let fileFailed = false;
+let activeTab = ALL;
+const lastSeen = {};   // tab -> key of the video that was on screen
+
+/* ---------- saved on the phone ---------- */
+
+function read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; }
+}
+function write(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+}
+function loadAdded() {
+  const list = read(ADDED, []);
+  return (Array.isArray(list) ? list : []).map((entry) => {
+    const video = parseLink(entry.url || entry);
+    return video?.kind === 'video' ? { ...video, tab: entry.tab || '' } : null;
+  }).filter(Boolean);
+}
+const saveAdded = (list) => write(ADDED, list.map(({ url, tab }) => ({ url, tab })));
+const loadTabs = () => ({ order: [], removed: [], mine: [], pages: {}, ...read(TABS, {}) });
+
+/* ---------- the list ---------- */
+
+async function loadFile() {
+  let text = '';
+  fileFailed = false;
+  try {
+    const res = await fetch('videos.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    text = await res.text();
+  } catch { fileFailed = true; return; }
+  ready = [];
+  loose = [];
+  let tab = null;
+  for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
+    const start = line.match(/^\[([\w-]*)\]\s*(.*)$/);
+    if (start) {
+      tab = start[1] ? { id: start[1], name: start[2] || start[1], pages: [], videos: [] } : null;
+      if (tab) ready.push(tab);
+    } else if (line && !line.startsWith('#')) {
+      const item = parseLink(line);
+      if (item?.kind === 'page') tab?.pages.push(item);
+      else if (item) (tab ? tab.videos : loose).push(item);
+    }
+  }
+}
+
+// Every tab, in the user's order. Tabs that are new in the file come last.
+function everyTab() {
+  const saved = loadTabs();
+  const place = (id) => (saved.order.includes(id) ? saved.order.indexOf(id) : saved.order.length);
+  return [...ready, ...saved.mine.map((tab) => ({ ...tab, mine: true, pages: [], videos: [] }))]
+    .map((tab) => ({
+      ...tab,
+      extra: (saved.pages[tab.id] || []).map(parseLink).filter((page) => page?.kind === 'page'),
+      removed: saved.removed.includes(tab.id),
+    }))
+    .sort((a, b) => place(a.id) - place(b.id));
+}
+const shownTabs = () => everyTab().filter((tab) => !tab.removed);
+const pagesOf = (tab) => [...tab.pages, ...tab.extra];
+
+// Spreads each network evenly, so that its videos don't come one after the other.
+function mixNets(list) {
+  const nets = {};
+  list.forEach((video) => (nets[video.net] ||= []).push(video));
+  return Object.values(nets)
+    .flatMap((group) => group.map((video, i) => ({ video, at: (i + 0.5) / group.length })))
+    .sort((a, b) => a.at - b.at).map(({ video }) => video);
+}
+// One from each list in turn.
+function takeTurns(lists) {
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  return Array.from({ length: longest }, (_, i) => lists.map((list) => list[i])).flat().filter(Boolean);
+}
+function unique(list) {
+  const seen = new Set();
+  return list.filter((video) => !seen.has(video.key) && seen.add(video.key));
+}
+
+function itemsOf(id) {
+  const added = loadAdded();
+  const tabs = shownTabs();
+  if (id === ALL) {
+    return unique([...added.filter((v) => !v.tab || tabs.some((tab) => tab.id === v.tab)),
+      ...takeTurns(tabs.map((tab) => mixNets(tab.videos))), ...loose]);
+  }
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return [];
+  // At the end, the networks' own windows with the latest videos. Pages the user added always get a slide.
+  const pages = [...tab.extra, ...tab.pages.filter((page) => NETS[page.net].widget)];
+  return unique([...added.filter((v) => v.tab === id), ...mixNets(tab.videos), ...pages]);
+}
+
+/* ---------- the row of tabs ---------- */
+
+function renderTabs() {
+  const tabs = shownTabs();
+  if (activeTab !== ALL && !tabs.some((tab) => tab.id === activeTab)) activeTab = ALL;
+  const buttons = [{ id: ALL, name: 'הכול' }, ...tabs].map((tab) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tab';
+    button.textContent = tab.name;
+    button.dataset.tab = tab.id;
+    button.setAttribute('aria-pressed', tab.id === activeTab);
+    button.addEventListener('click', () => {
+      unlockSound(); // this tap may also allow sound
+      if (tab.id !== activeTab) openTab(tab.id);
+    });
+    return button;
+  });
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'tab tab-add';
+  plus.setAttribute('aria-label', 'הוספת עמוד או סרטון');
+  plus.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+  plus.addEventListener('click', openAdd);
+  $('tabs').replaceChildren(...buttons, plus);
+}
+
+function openTab(id, startKey) {
+  if (videos[current]) lastSeen[activeTab] = videos[current].key;
+  stopFeed();
+  activeTab = id;
+  videos = itemsOf(id);
+  renderTabs();
+  $('tabs').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  build(startKey || lastSeen[id]);
+  if (videos.length) return;
+  feed.replaceChildren(fileFailed
+    ? notice('אין חיבור', 'רשימת הסרטונים לא נטענה. בדוק שיש אינטרנט, סגור את האפליקציה ופתח אותה שוב.')
+    : notice('אין כאן סרטונים', 'לחץ על הפלוס בסוף שורת הלשוניות והוסף עמוד או סרטון.'));
+}
+
+async function loadFeed() {
+  renderTabs();
+  await loadFile();
+  openTab(activeTab);
+}
+
+/* ---------- adding a page or a video ---------- */
+
+function dialogOpened() {
+  const slide = slides[current];
+  if (!slide) return;
+  if (usesApi(slide)) send(slide, 'pause');
+  else { unmount(slide); mount(slide); } // no other way to stop it
+}
+function dialogClosed() {
+  if (view === 'videos' && slides[current] && !userPaused && !document.querySelector('dialog[open]')) play(slides[current]);
+}
+for (const id of ['sheet', 'pages-sheet']) {
+  $(id).addEventListener('click', (event) => { if (event.target === $(id)) $(id).close(); });
+  $(id).querySelector('.plain').addEventListener('click', () => $(id).close());
+  $(id).addEventListener('close', dialogClosed);
+}
+
+function openAdd() {
+  dialogOpened();
+  $('add-form').reset();
+  $('form-msg').textContent = '';
+  recognize();
+  $('sheet').showModal();
+}
+
+const chosenNet = () => $('add-form').elements.net.value;
+
+// What is written in the box: a video, a page, a short link, or nothing yet.
+function typed() {
+  const text = $('link').value.trim();
+  const short = hiddenLink(text);
+  if (short) return { short };
+  const item = parseLink(text);
+  if (item) return { item };
+  return chosenNet() ? { item: parseName(text, chosenNet()) } : {};
+}
+
+let shownKind = '';
+function recognize() {
+  const { item, short } = typed();
+  const kind = short ? 'video' : item?.kind || '';
+  $('found').textContent = item ? `זיהיתי: ${kind === 'page' ? 'עמוד' : 'סרטון'} ב${NETS[item.net].name}` : '';
+  $('target-box').hidden = !kind;
+  if (kind !== shownKind || !kind) fillTargets(kind);
+  $('name-box').hidden = kind !== 'page' || $('target').value !== '';
+}
+function fillTargets(kind) {
+  shownKind = kind;
+  const options = [new Option(kind === 'page' ? 'לשונית חדשה' : 'לבחור לבד לפי העמוד', ''),
+    ...shownTabs().map((tab) => new Option(tab.name, tab.id))];
+  if (kind === 'video') options.push(new Option('רק ב"הכול"', '-'));
+  $('target').replaceChildren(...options);
+}
+$('add-form').addEventListener('input', recognize);
+
+function fail(text) {
+  $('form-msg').textContent = text;
+  return false;
+}
+const NO_ROOM = 'הטלפון לא מאפשר לשמור. בדוק שאתה לא בגלישה פרטית.';
+
+function addPage(page) {
+  const target = $('target').value;
+  const owner = everyTab().find((tab) => pagesOf(tab).some((p) => p.key === page.key));
+  if (owner && !owner.removed) return fail(`העמוד הזה כבר נמצא בלשונית "${owner.name}".`);
+  const saved = loadTabs();
+  let id = target;
+  if (owner) {
+    id = owner.id;
+    saved.removed = saved.removed.filter((other) => other !== id);
+  } else {
+    if (!id) {
+      id = `my-${Date.now().toString(36)}`;
+      saved.mine.push({ id, name: $('page-name').value.trim() || page.handle.replace(/^@/, '') });
+    }
+    saved.pages[id] = [...(saved.pages[id] || []), page.url];
+  }
+  if (!write(TABS, saved)) return fail(NO_ROOM);
+  toast('העמוד נוסף');
+  openTab(id, target ? page.key : undefined);
+  return true;
+}
+
+async function addVideo(video) {
+  let tab = $('target').value;
+  if (!tab) {
+    const author = (await findAuthor(video)).toLowerCase();
+    tab = author && shownTabs().find((t) => pagesOf(t).some((p) => p.net === video.net && p.handle.toLowerCase() === author))?.id;
+  }
+  if (!tab || tab === '-') tab = '';
+  const others = loadAdded().filter((v) => v.key !== video.key);
+  if (!saveAdded([{ ...video, tab }, ...others])) return fail(NO_ROOM);
+  toast('הסרטון נוסף');
+  openTab(tab || ALL, video.key);
+  return true;
+}
+
+$('add-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('form-msg').textContent = '';
+  let { item, short } = typed();
+  if (short || item?.kind === 'video') {
+    $('submit').disabled = true;
+    $('submit').textContent = 'בודק את הקישור…';
+  }
+  if (short) item = await resolveShort(short);
+  let done = false;
+  if (item) done = item.kind === 'page' ? addPage(item) : await addVideo(item);
+  else if (short?.net === 'tiktok') fail('לא הצלחתי לפענח את הקישור המקוצר. צריך קישור מלא, כזה שכתוב בו video ומספר ארוך.');
+  else if (short) fail(`זה קישור מקוצר של ${NETS[short.net].name}, ואי אפשר לדעת ממנו איזה סרטון זה. פתח אותו בספארי, והעתק את הכתובת המלאה מלמעלה.`);
+  else if (!$('link').value.trim()) fail('הדבק כאן קישור, או כתוב שם של עמוד.');
+  else if (chosenNet() || /[/.]/.test($('link').value)) fail('לא זיהיתי את זה. נסה להדביק קישור לעמוד או לסרטון.');
+  else fail('זה נראה כמו שם של עמוד. בחר למטה באיזו רשת הוא.');
+  $('submit').disabled = false;
+  $('submit').textContent = 'הוספה';
+  if (done) $('sheet').close();
+});
+
+/* ---------- order and removal ---------- */
+
+function actionButton(text, label, act) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = text;
+  button.setAttribute('aria-label', label);
+  button.addEventListener('click', act);
+  return button;
+}
+function row(name, ...buttons) {
+  const li = document.createElement('li');
+  const span = document.createElement('span');
+  span.textContent = name;
+  li.append(span, ...buttons);
+  return li;
+}
+
+function changeTabs(change) {
+  const saved = loadTabs();
+  saved.order = everyTab().map((tab) => tab.id);
+  change(saved);
+  if (!write(TABS, saved)) return toast(NO_ROOM);
+  changed = true;
+  renderManage();
+}
+function move(id, step) {
+  const shown = shownTabs().map((tab) => tab.id);
+  const other = shown[shown.indexOf(id) + step];
+  if (!other) return;
+  changeTabs((saved) => {
+    const a = saved.order.indexOf(id);
+    const b = saved.order.indexOf(other);
+    [saved.order[a], saved.order[b]] = [saved.order[b], saved.order[a]];
+  });
+}
+
+let changed = false;
+function renderManage() {
+  const tabs = everyTab();
+  const shown = tabs.filter((tab) => !tab.removed);
+  const removed = tabs.filter((tab) => tab.removed);
+  $('pages-list').replaceChildren(...shown.map((tab, i) => {
+    const up = actionButton('↑', `להזיז את ${tab.name} קדימה`, () => move(tab.id, -1));
+    const down = actionButton('↓', `להזיז את ${tab.name} אחורה`, () => move(tab.id, 1));
+    up.disabled = i === 0;
+    down.disabled = i === shown.length - 1;
+    return row(tab.name, up, down,
+      actionButton('מחיקה', `מחיקת ${tab.name}`, () => changeTabs((saved) => saved.removed.push(tab.id))));
+  }));
+  $('removed').hidden = removed.length === 0;
+  $('removed-list').replaceChildren(...removed.map((tab) => row(tab.name,
+    actionButton('החזרה', `החזרת ${tab.name}`, () => changeTabs((saved) => { saved.removed = saved.removed.filter((id) => id !== tab.id); })))));
+
+  const added = loadAdded();
+  $('mine').hidden = added.length === 0;
+  $('mine-list').replaceChildren(...added.map((video) => {
+    const where = tabs.find((tab) => tab.id === video.tab)?.name;
+    const li = row(`${NETS[video.net].name}${where ? ` · ${where}` : ''} · ${video.author ? `@${video.author}` : video.id}`,
+      actionButton('מחיקה', 'מחיקת הסרטון', () => {
+        saveAdded(loadAdded().filter((v) => v.key !== video.key));
+        changed = true;
+        renderManage();
+      }));
+    return li;
+  }));
+}
+
+$('edit').addEventListener('click', () => {
+  dialogOpened();
+  changed = false;
+  renderManage();
+  $('pages-sheet').showModal();
+});
+$('pages-sheet').addEventListener('close', () => {
+  if (changed && view === 'videos') openTab(shownTabs().some((tab) => tab.id === activeTab) ? activeTab : ALL);
+});

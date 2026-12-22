@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body class="sound-on" data-screen="home">
   <div class="backdrop"></div>
@@ -26,8 +26,8 @@
       <button id="sound" type="button" aria-label="השתקה">
         <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
       </button>
-      <button id="add" type="button" aria-label="הוספת סרטון">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <button id="edit" type="button" aria-label="סידור ומחיקה של עמודים">
+        <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
       </button>
       <button id="add-exam" type="button" aria-label="הוספת מבחן או הגשה">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -40,7 +40,7 @@
       <div class="brand"><img src="logo.svg" alt=""><h1 dir="ltr">Lior TV</h1></div>
       <div id="tiles"></div>
     </section>
-    <section id="videos" class="screen"><div id="feed" tabindex="0" aria-label="פיד הסרטונים"></div></section>
+    <section id="videos" class="screen"><nav id="tabs" aria-label="עמודים"></nav><div id="feed" tabindex="0" aria-label="פיד הסרטונים"></div></section>
     <section id="exams" class="screen"><div id="exam-list"></div></section>
     <section id="discover" class="screen">
       <div class="glass empty"><h2>בקרוב</h2><p>כאן יופיעו בכל יום סרטונים חדשים שמתאימים לך.</p></div>
@@ -49,19 +49,46 @@
 
   <dialog id="sheet" aria-labelledby="sheet-title">
     <form id="add-form" novalidate>
-      <h1 id="sheet-title">הוספת סרטון</h1>
-      <label for="link">קישור מטיקטוק</label>
-      <input id="link" type="url" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.tiktok.com/…">
+      <h1 id="sheet-title" tabindex="-1" autofocus>הוספת עמוד או סרטון</h1>
+      <label for="link">קישור מכל רשת, או שם של עמוד</label>
+      <input id="link" type="text" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p id="found" role="status"></p>
+      <fieldset>
+        <legend>מאיזו רשת?</legend>
+        <label><input type="radio" name="net" value="" checked><span>לזהות לבד</span></label>
+        <label><input type="radio" name="net" value="tiktok"><span>טיקטוק</span></label>
+        <label><input type="radio" name="net" value="youtube"><span>יוטיוב</span></label>
+        <label><input type="radio" name="net" value="instagram"><span>אינסטגרם</span></label>
+        <label><input type="radio" name="net" value="facebook"><span>פייסבוק</span></label>
+        <label><input type="radio" name="net" value="x"><span>X</span></label>
+      </fieldset>
+      <div id="target-box" hidden>
+        <label for="target">לאיזו לשונית?</label>
+        <select id="target"></select>
+      </div>
+      <div id="name-box" hidden>
+        <label for="page-name">שם ללשונית (לא חובה)</label>
+        <input id="page-name" type="text" autocomplete="off" maxlength="24">
+      </div>
       <p id="form-msg" class="form-msg" role="alert"></p>
-      <button id="submit" class="primary" type="submit">הוספה לפיד</button>
-      <button id="close" class="plain" type="button">סגירה</button>
+      <button id="submit" class="primary" type="submit">הוספה</button>
+      <button class="plain" type="button">סגירה</button>
     </form>
-    <section id="mine" hidden>
-      <h2>סרטונים שהוספת כאן</h2>
-      <ul id="mine-list"></ul>
-    </section>
   </dialog>
 
+  <dialog id="pages-sheet" aria-labelledby="pages-title">
+    <h1 id="pages-title" tabindex="-1" autofocus>העמודים שלך</h1>
+    <ul id="pages-list" class="rows"></ul>
+    <section id="removed" hidden>
+      <h2>עמודים שמחקת</h2>
+      <ul id="removed-list" class="rows"></ul>
+    </section>
+    <section id="mine" hidden>
+      <h2>סרטונים שהוספת</h2>
+      <ul id="mine-list" class="rows"></ul>
+    </section>
+    <button class="plain" type="button">סגירה</button>
+  </dialog>
   <dialog id="exam-sheet" aria-labelledby="exam-title">
     <form id="exam-form" novalidate>
       <h1 id="exam-title" tabindex="-1" autofocus>הוספה ללוח</h1>
@@ -84,8 +111,10 @@
   </dialog>
 
   <div id="toast" role="status"></div>
-  <script src="app.js?v=7"></script>
-  <script src="exams.js?v=7"></script>
-  <script src="home.js?v=7"></script>
+  <script src="nets.js?v=8"></script>
+  <script src="app.js?v=8"></script>
+  <script src="tabs.js?v=8"></script>
+  <script src="exams.js?v=8"></script>
+  <script src="home.js?v=8"></script>
 </body>
 </html>
