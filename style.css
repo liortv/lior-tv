@@ -46,21 +46,37 @@ header {
   overscroll-behavior: contain; scrollbar-width: none; outline: none;
 }
 #feed::-webkit-scrollbar { display: none; }
-.slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
+.track { position: relative; }
+.stop { position: absolute; width: 1px; height: var(--h); scroll-snap-align: start; scroll-snap-stop: always; pointer-events: none; }
+/* Later slides stick behind the current one, so the next video is really on screen and can load. */
+.slide { position: sticky; bottom: 0; height: var(--h); overflow: hidden; background: #000; }
 .slide iframe {
   position: absolute; top: 0; bottom: var(--bottom); left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 560px; height: calc(100% - var(--bottom)); border: 0; background: #000;
   color-scheme: light; /* matches the player's page, otherwise the browser paints it white while loading */
 }
-/* The TikTok player swallows touches, so this layer catches swipes and taps. */
-.touch { position: absolute; inset: 0; z-index: 2; }
-.direct .touch { bottom: auto; height: 30%; }
+/* The TikTok player swallows touches, so this layer catches swipes and taps.
+   It is cut away over the creator's name (top) and the likes, comments and share buttons (right). */
+.touch {
+  --b: calc(100% - var(--bottom));
+  position: absolute; inset: 0; z-index: 2;
+  clip-path: polygon(0 70px, 100% 70px, 100% calc(var(--b) - 248px), calc(100% - 62px) calc(var(--b) - 248px),
+    calc(100% - 62px) calc(var(--b) - 76px), 100% calc(var(--b) - 76px), 100% 100%, 0 100%);
+}
+.soundtap .touch { bottom: calc(var(--bottom) + 62px); --b: calc(100% + 62px); }
+.paused .touch { clip-path: none; }
+.direct .touch { clip-path: none; bottom: auto; height: 30%; }
+.cover {
+  position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .15s;
+  background: rgb(11 11 16 / .78); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px);
+}
+.covered:not(.direct) .cover { opacity: 1; transition: none; }
 .hint {
   position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%);
   width: max-content; max-width: 88%; padding: 9px 15px; border-radius: 14px;
   background: var(--panel); text-align: center; font-size: 15px; display: none; pointer-events: none;
 }
-.direct .hint { display: block; }
+.direct .hint, .soundtap .hint { display: block; }
 .play {
   position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%);
   width: 78px; height: 78px; border-radius: 50%; background: rgb(11 11 16 / .72);

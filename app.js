@@ -75,19 +75,28 @@ function notice(title, text) {
 function build(startId) {
   feed.replaceChildren();
   current = -1;
-  slides = videos.map((video) => {
+  const track = document.createElement('div');
+  track.className = 'track';
+  slides = videos.map((video, i) => {
+    // The slides are stacked, each waiting behind the one before it. These markers are what the scroll snaps to.
+    const stop = document.createElement('div');
+    stop.className = 'stop';
+    stop.style.top = `calc(var(--h) * ${i})`;
     const el = document.createElement('section');
     el.className = 'slide';
-    el.innerHTML = '<div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint">הקש על הסרטון. להמשך, החלק כאן למעלה</div>';
-    const slide = { video, el, frame: null, alive: false, ready: false, state: -1, muted: true };
+    el.style.zIndex = videos.length - i;
+    el.innerHTML = '<div class="cover"></div><div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint"></div>';
+    const slide = { video, el, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false };
     el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
-    feed.append(el);
+    track.append(stop, el);
     return slide;
   });
+  feed.append(track);
   const start = Math.max(0, videos.findIndex((v) => v.id === startId));
   if (slides.length) {
     feed.scrollTop = start * feed.clientHeight;
     show(start);
+    settle();
   }
 }
 
@@ -106,36 +115,55 @@ function mount(slide) {
 function unmount(slide) {
   if (slide.frame) slide.frame.remove();
   slide.el.querySelector('.notice')?.remove();
-  slide.el.classList.remove('direct', 'paused');
-  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true });
+  slide.el.classList.remove('direct', 'soundtap', 'paused', 'covered');
+  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false });
 }
 
 function send(slide, type) {
   if (slide.ready) slide.frame.contentWindow.postMessage({ 'x-tiktok-player': true, type }, PLAYER);
 }
 
-function start(slide) {
-  send(slide, soundOn ? 'unMute' : 'mute');
+function play(slide) {
+  slide.wanted = true;
+  const loud = soundOn && slide === slides[current];
+  send(slide, loud ? 'unMute' : 'mute');
   send(slide, 'play');
-  if (soundOn) checkSound(slide);
+  if (loud) checkSound(slide);
 }
 
-// Only the current video plays. The next one is loaded and waiting, and the previous one is kept.
-// TikTok limits how many players a site may load, so nothing else is loaded.
+// A waiting player still loads: it is paused only once its first frames have arrived.
+function hold(slide) {
+  slide.wanted = false;
+  send(slide, 'mute');
+  if (slide.state === 1) send(slide, 'pause');
+}
+
+// Makes a video the current one. Called in the middle of a swipe, so it only does quick things.
 function show(index) {
   if (index === current || !slides[index]) return;
+  const before = slides[current];
+  const slide = slides[index];
   current = index;
   userPaused = false;
   clearTimeout(soundTimer);
-  watchLoading(slides[index]);
+  if (before) {
+    before.el.classList.remove('direct', 'soundtap', 'paused');
+    send(before, 'mute');
+  }
+  if (slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
+  mount(slide);
+  play(slide);
+  watchLoading(slide);
+}
+
+// After the swipe ends: load the next video, keep the previous one, remove the rest.
+// TikTok limits how many players a site may load, so nothing else is loaded.
+function settle() {
   slides.forEach((slide, i) => {
-    if (Math.abs(i - index) > 1) return unmount(slide);
-    if (i === index && slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
-    if (i >= index) mount(slide);
-    slide.el.classList.remove('direct', 'paused');
-    if (i === index) start(slide);
-    else send(slide, 'pause');
+    if (Math.abs(i - current) > 1) unmount(slide);
+    else if (i !== current) hold(slide);
   });
+  if (slides[current + 1]) mount(slides[current + 1]);
 }
 
 // A player that says nothing never loaded: offer a retry. One that is alive but not ready wants a tap.
@@ -143,24 +171,41 @@ function watchLoading(slide) {
   clearTimeout(readyTimer);
   readyTimer = setTimeout(() => {
     if (slide !== slides[current] || slide.ready || slide.el.querySelector('.notice')) return;
-    if (slide.alive) slide.el.classList.add('direct');
-    else showError(slide, 2000);
+    if (slide.alive) needsTap(slide);
+    else showError(slide);
   }, 8000);
+}
+
+function needsTap(slide) {
+  slide.el.querySelector('.hint').textContent = 'הקש על הסרטון כדי להפעיל. להמשך, החלק כאן למעלה';
+  slide.el.classList.add('direct');
 }
 
 function togglePlay(slide) {
   if (slide !== slides[current] || !slide.ready) return;
-  userPaused = slide.state === 1;
-  send(slide, userPaused ? 'pause' : 'play');
+  if (slide.state === 1) {
+    userPaused = true;
+    slide.wanted = false;
+    slide.el.classList.add('paused', 'covered');
+    send(slide, 'pause');
+  } else {
+    userPaused = false;
+    slide.el.classList.remove('paused');
+    play(slide);
+  }
 }
 
-// iPhones may refuse sound unless the finger touches the player itself.
-// If that happens, uncover the player so it can be tapped directly.
+// iPhones may refuse sound unless the finger touches the player itself. If that happens,
+// keep playing without sound and let the finger reach the player's own speaker button.
 function checkSound(slide) {
   clearTimeout(soundTimer);
   soundTimer = setTimeout(() => {
-    if (slide !== slides[current] || userPaused || !soundOn) return;
-    if (slide.state !== 1 || slide.muted) slide.el.classList.add('direct');
+    if (slide !== slides[current] || userPaused || !soundOn || !slide.ready) return;
+    if (slide.state === 1 && !slide.muted) return;
+    send(slide, 'mute');
+    send(slide, 'play');
+    slide.el.querySelector('.hint').textContent = 'לקול: הקש על הרמקול שבתחתית הסרטון';
+    slide.el.classList.add('soundtap');
   }, 1800);
 }
 
@@ -178,24 +223,25 @@ window.addEventListener('message', (event) => {
     slide.ready = true;
     slide.el.classList.remove('direct');
     slide.el.querySelector('.notice')?.remove(); // it was only slow
-    if (isCurrent) start(slide); else send(slide, 'mute');
+    if (slide.wanted) play(slide); else send(slide, 'mute');
   } else if (data.type === 'onStateChange') {
     slide.state = data.value;
-    if (data.value === 1 && !isCurrent) send(slide, 'pause');
-    slide.el.classList.toggle('paused', isCurrent && data.value === 2);
-    if (data.value === 1 && isCurrent && (!soundOn || !slide.muted)) slide.el.classList.remove('direct');
+    if (data.value === 1) {
+      if (slide.wanted) slide.el.classList.remove('direct', 'paused', 'covered');
+      else send(slide, 'pause');
+    } else if (data.value === 2) {
+      // While paused, TikTok fills the player with "More videos". The cover hides it.
+      slide.el.classList.add('covered');
+      if (isCurrent && !slide.wanted) slide.el.classList.add('paused');
+    }
   } else if (data.type === 'onMute') {
     slide.muted = Boolean(data.value);
-    if (isCurrent && !slide.muted && slide.state === 1) slide.el.classList.remove('direct');
+    if (!slide.muted) slide.el.classList.remove('soundtap');
   } else if (data.type === 'onPlayerError') {
-    if (data.value?.errorCode === 3002) {
-      if (isCurrent) slide.el.classList.add('direct');
-    } else {
-      showError(slide, data.value?.errorCode);
-    }
+    if (data.value?.errorCode !== 3002) showError(slide, data.value?.errorCode);
+    else if (isCurrent) needsTap(slide);
   }
 });
-
 function showError(slide, code) {
   if (slide.el.querySelector('.notice')) return;
   const busy = code >= 2000 && code < 3000;
@@ -205,7 +251,7 @@ function showError(slide, code) {
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = 'ניסיון נוסף';
-  retry.addEventListener('click', () => { unmount(slide); mount(slide); watchLoading(slide); });
+  retry.addEventListener('click', () => { unmount(slide); mount(slide); play(slide); watchLoading(slide); });
   const link = document.createElement('a');
   link.href = slide.video.url;
   link.target = '_blank';
@@ -216,14 +262,23 @@ function showError(slide, code) {
 }
 let scrollTimer = 0;
 feed.addEventListener('scroll', () => {
+  const position = feed.scrollTop / feed.clientHeight;
+  // Start the video being uncovered as soon as the finger moves.
+  for (const i of [Math.floor(position + 0.02), Math.ceil(position - 0.02)]) {
+    const slide = slides[i];
+    if (slide && i !== current && slide.frame && !slide.wanted) play(slide);
+  }
+  show(Math.round(position));
   clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(() => show(Math.round(feed.scrollTop / feed.clientHeight)), 90);
+  scrollTimer = setTimeout(settle, 120);
 }, { passive: true });
 
-window.addEventListener('resize', () => {
+function measure() {
+  feed.style.setProperty('--h', `${feed.clientHeight}px`);
   if (current >= 0) feed.scrollTop = current * feed.clientHeight;
-});
-
+}
+window.addEventListener('resize', measure);
+measure();
 document.addEventListener('keydown', (event) => {
   if ($('sheet').open) return;
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -237,7 +292,7 @@ document.addEventListener('visibilitychange', () => {
   const slide = slides[current];
   if (!slide) return;
   if (document.hidden) send(slide, 'pause');
-  else if (!userPaused) start(slide);
+  else if (!userPaused) play(slide);
 });
 
 /* ---------- buttons ---------- */
@@ -256,9 +311,9 @@ $('sound').addEventListener('click', () => {
   $('sound').setAttribute('aria-label', soundOn ? 'השתקה' : 'הפעלת קול');
   const slide = slides[current];
   if (!slide) return;
-  slide.el.classList.remove('direct');
+  slide.el.classList.remove('soundtap', 'paused');
   userPaused = false;
-  start(slide);
+  play(slide);
 });
 
 function renderMine() {
@@ -294,7 +349,7 @@ $('add').addEventListener('click', () => {
 $('close').addEventListener('click', () => $('sheet').close());
 $('sheet').addEventListener('click', (event) => { if (event.target === $('sheet')) $('sheet').close(); });
 $('sheet').addEventListener('close', () => {
-  if (slides[current] && !userPaused) start(slides[current]);
+  if (slides[current] && !userPaused) play(slides[current]);
 });
 
 $('add-form').addEventListener('submit', async (event) => {
