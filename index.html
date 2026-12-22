@@ -12,11 +12,16 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
-<body class="sound-on">
+<body class="sound-on" data-screen="home">
+  <div class="backdrop"></div>
   <header>
-    <div class="brand"><img src="logo.svg" alt=""><span dir="ltr">Lior TV</span></div>
+    <button id="back" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg>
+      <span>בית</span>
+    </button>
+    <h1 id="title"></h1>
     <div class="actions">
       <button id="sound" type="button" aria-label="השתקה">
         <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
@@ -24,17 +29,30 @@
       <button id="add" type="button" aria-label="הוספת סרטון">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
+      <button id="add-exam" type="button" aria-label="הוספת מבחן או הגשה">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
     </div>
   </header>
 
-  <main id="feed" tabindex="0" aria-label="פיד הסרטונים"></main>
+  <main>
+    <section id="home" class="screen">
+      <div class="brand"><img src="logo.svg" alt=""><h1 dir="ltr">Lior TV</h1></div>
+      <div id="tiles"></div>
+    </section>
+    <section id="videos" class="screen"><div id="feed" tabindex="0" aria-label="פיד הסרטונים"></div></section>
+    <section id="exams" class="screen"><div id="exam-list"></div></section>
+    <section id="discover" class="screen">
+      <div class="glass empty"><h2>בקרוב</h2><p>כאן יופיעו בכל יום סרטונים חדשים שמתאימים לך.</p></div>
+    </section>
+  </main>
 
   <dialog id="sheet" aria-labelledby="sheet-title">
     <form id="add-form" novalidate>
       <h1 id="sheet-title">הוספת סרטון</h1>
       <label for="link">קישור מטיקטוק</label>
       <input id="link" type="url" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.tiktok.com/…">
-      <p id="form-msg" role="alert"></p>
+      <p id="form-msg" class="form-msg" role="alert"></p>
       <button id="submit" class="primary" type="submit">הוספה לפיד</button>
       <button id="close" class="plain" type="button">סגירה</button>
     </form>
@@ -44,7 +62,30 @@
     </section>
   </dialog>
 
+  <dialog id="exam-sheet" aria-labelledby="exam-title">
+    <form id="exam-form" novalidate>
+      <h1 id="exam-title" tabindex="-1" autofocus>הוספה ללוח</h1>
+      <label for="exam-subject">מקצוע</label>
+      <input id="exam-subject" type="text" autocomplete="off" maxlength="40">
+      <fieldset>
+        <legend>מה זה?</legend>
+        <label><input type="radio" name="kind" value="מבחן" checked><span>מבחן</span></label>
+        <label><input type="radio" name="kind" value="הגשה"><span>הגשה</span></label>
+        <label><input type="radio" name="kind" value="פרויקט"><span>פרויקט</span></label>
+      </fieldset>
+      <label for="exam-date">תאריך</label>
+      <input id="exam-date" type="date">
+      <label for="exam-note">הערה (לא חובה)</label>
+      <input id="exam-note" type="text" autocomplete="off" maxlength="80">
+      <p id="exam-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="exam-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
+
   <div id="toast" role="status"></div>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
+  <script src="exams.js?v=7"></script>
+  <script src="home.js?v=7"></script>
 </body>
 </html>

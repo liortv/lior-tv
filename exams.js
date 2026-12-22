@@ -1,0 +1,158 @@
+'use strict';
+
+// The exam board. Everything is kept on the phone itself, under this name.
+const EXAMS = 'liortv.exams';
+const SOON = 3; // this many days or fewer gets the bright color
+
+// Shown only the first time the board is opened on a phone.
+const FIRST_EXAMS = [
+  { id: 'geo', subject: 'גאוגרפיה', kind: 'פרויקט', date: '2026-12-25', note: '', done: false },
+  { id: 'eng', subject: 'אנגלית', kind: 'פרויקט', date: '2026-12-30', note: 'פרויקט קטן', done: false },
+  { id: 'moed-b', subject: 'מועדי ב׳', kind: 'מבחן', date: '2027-01-04', note: 'צריך להירשם קודם!', done: false },
+];
+
+let exams = loadExams();
+let editing = null; // id of the item being edited, or null for a new one
+
+function loadExams() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(EXAMS));
+    return Array.isArray(saved) ? saved : FIRST_EXAMS;
+  } catch { return FIRST_EXAMS; }
+}
+
+function saveExams(list) {
+  try { localStorage.setItem(EXAMS, JSON.stringify(list)); }
+  catch {
+    toast('הטלפון לא מאפשר לשמור. בדוק שאתה לא בגלישה פרטית.');
+    return false;
+  }
+  exams = list;
+  renderExams();
+  return true;
+}
+
+function toDate(text) {
+  const [y, m, d] = text.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function daysLeft(text) {
+  const now = new Date();
+  return Math.round((toDate(text) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+}
+
+function leftText(days) {
+  if (days === 0) return 'היום!';
+  if (days === 1) return 'מחר';
+  if (days === 2) return 'עוד יומיים';
+  if (days > 2) return `עוד ${days} ימים`;
+  if (days === -1) return 'היה אתמול';
+  if (days === -2) return 'היה לפני יומיים';
+  return `היה לפני ${-days} ימים`;
+}
+
+function dateText(text) {
+  const date = toDate(text);
+  const day = date.toLocaleDateString('he-IL', { weekday: 'long' });
+  return `${day}, ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
+}
+
+function upcoming() {
+  return exams.filter((e) => !e.done && daysLeft(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function examCard(exam) {
+  const days = daysLeft(exam.date);
+  const li = make('li', 'glass card');
+  if (exam.done) li.classList.add('done');
+  else if (days >= 0 && days <= SOON) li.classList.add('soon');
+
+  const top = make('div', 'card-top');
+  const words = make('div', 'card-words');
+  words.append(make('h3', '', exam.subject), make('p', '', `${exam.kind} · ${dateText(exam.date)}`));
+  if (exam.note) words.append(make('p', 'note', exam.note));
+  top.append(words, make('span', 'left', exam.done ? 'עשיתי' : leftText(days)));
+
+  const buttons = make('div', 'card-buttons');
+  const add = (text, action) => {
+    const button = make('button', '', text);
+    button.type = 'button';
+    button.setAttribute('aria-label', `${text}: ${exam.subject}`);
+    button.addEventListener('click', action);
+    buttons.append(button);
+  };
+  add(exam.done ? 'עוד לא עשיתי' : 'עשיתי', () => {
+    saveExams(exams.map((e) => (e.id === exam.id ? { ...e, done: !e.done } : e)));
+  });
+  add('עריכה', () => openExam(exam));
+  add('מחיקה', () => {
+    const before = exams;
+    if (saveExams(exams.filter((e) => e.id !== exam.id))) toast('נמחק', () => saveExams(before));
+  });
+
+  li.append(top, buttons);
+  return li;
+}
+
+function renderExams() {
+  const byDate = (a, b) => a.date.localeCompare(b.date);
+  const groups = [
+    ['', upcoming()],
+    ['התאריך עבר', exams.filter((e) => !e.done && daysLeft(e.date) < 0).sort(byDate).reverse()],
+    ['עשיתי', exams.filter((e) => e.done).sort(byDate).reverse()],
+  ];
+  const parts = [];
+  if (!groups[0][1].length) {
+    const empty = make('div', 'glass empty');
+    empty.append(make('h2', '', 'אין מבחנים קרובים'), make('p', '', 'לחץ על הפלוס למעלה כדי להוסיף מבחן, הגשה או פרויקט.'));
+    parts.push(empty);
+  }
+  for (const [title, list] of groups) {
+    if (!list.length) continue;
+    if (title) parts.push(make('h2', 'group', title));
+    const ul = make('ul', 'cards');
+    ul.append(...list.map(examCard));
+    parts.push(ul);
+  }
+  $('exam-list').replaceChildren(...parts);
+}
+
+function openExam(exam) {
+  editing = exam ? exam.id : null;
+  $('exam-title').textContent = exam ? 'עריכה' : 'הוספה ללוח';
+  $('exam-subject').value = exam ? exam.subject : '';
+  $('exam-date').value = exam ? exam.date : '';
+  $('exam-note').value = exam ? exam.note : '';
+  const kind = exam ? exam.kind : 'מבחן';
+  document.querySelectorAll('[name=kind]').forEach((radio) => { radio.checked = radio.value === kind; });
+  $('exam-msg').textContent = '';
+  $('exam-sheet').showModal();
+}
+
+$('add-exam').addEventListener('click', () => openExam(null));
+$('exam-close').addEventListener('click', () => $('exam-sheet').close());
+$('exam-sheet').addEventListener('click', (event) => { if (event.target === $('exam-sheet')) $('exam-sheet').close(); });
+
+$('exam-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const subject = $('exam-subject').value.trim();
+  const date = $('exam-date').value;
+  if (!subject || !date) {
+    $('exam-msg').textContent = subject ? 'צריך לבחור תאריך.' : 'צריך לכתוב מקצוע.';
+    return;
+  }
+  const values = { subject, date, kind: document.querySelector('[name=kind]:checked').value, note: $('exam-note').value.trim() };
+  const list = editing
+    ? exams.map((e) => (e.id === editing ? { ...e, ...values } : e))
+    : [...exams, { id: `${Date.now()}`, done: false, ...values }];
+  if (saveExams(list)) $('exam-sheet').close();
+  else $('exam-msg').textContent = 'השמירה לא הצליחה.';
+});

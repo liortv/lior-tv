@@ -16,6 +16,7 @@ let unlockedAt = 0;
 let preloadTimer = 0;
 let userPaused = false;
 let soundTimer = 0;
+let view = 'home';     // the screen being shown
 
 
 /* ---------- links ---------- */
@@ -97,7 +98,7 @@ function build(startId) {
   });
   feed.append(track);
   const start = Math.max(0, videos.findIndex((v) => v.id === startId));
-  if (slides.length) {
+  if (slides.length && view === 'videos') {
     feed.scrollTop = start * feed.clientHeight;
     show(start);
     settle();
@@ -352,6 +353,7 @@ function showError(slide, code) {
 }
 let scrollTimer = 0;
 feed.addEventListener('scroll', () => {
+  if (view !== 'videos') return;
   const position = feed.scrollTop / feed.clientHeight;
   // Start the video being uncovered as soon as the finger moves.
   for (const i of [Math.floor(position + 0.02), Math.ceil(position - 0.02)]) {
@@ -364,13 +366,28 @@ feed.addEventListener('scroll', () => {
 }, { passive: true });
 
 function measure() {
+  if (view !== 'videos') return;
   feed.style.setProperty('--h', `${feed.clientHeight}px`);
   if (current >= 0) feed.scrollTop = current * feed.clientHeight;
 }
 window.addEventListener('resize', measure);
-measure();
+
+// Players exist only while the feed is open, so nothing plays or downloads behind the other screens.
+function startFeed() {
+  measure();
+  if (!slides.length) return refresh();
+  const index = Math.max(0, current);
+  current = -1;
+  feed.scrollTop = index * feed.clientHeight;
+  show(index);
+  settle();
+}
+function stopFeed() {
+  [preloadTimer, scrollTimer, soundTimer].forEach(clearTimeout);
+  slides.forEach((slide) => { unmount(slide); slide.tries = 0; });
+}
 document.addEventListener('keydown', (event) => {
-  if ($('sheet').open) return;
+  if (view !== 'videos' || $('sheet').open) return;
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (!step) return;
   event.preventDefault();
@@ -380,7 +397,7 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('visibilitychange', () => {
   const slide = slides[current];
-  if (!slide) return;
+  if (!slide || view !== 'videos') return;
   if (document.hidden) send(slide, 'pause');
   else if (!userPaused) play(slide);
 });
@@ -388,13 +405,20 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- buttons ---------- */
 
 let toastTimer = 0;
-function toast(text) {
-  $('toast').textContent = text;
-  $('toast').classList.add('show');
+function toast(text, undo) {
+  const box = $('toast');
+  box.textContent = text;
+  if (undo) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'ביטול';
+    button.addEventListener('click', () => { box.classList.remove('show'); undo(); });
+    box.append(button);
+  }
+  box.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => box.classList.remove('show'), undo ? 6000 : 2600);
 }
-
 $('sound').addEventListener('click', () => {
   soundOn = !soundOn;
   document.body.classList.toggle('sound-on', soundOn);
@@ -440,7 +464,7 @@ $('add').addEventListener('click', () => {
 $('close').addEventListener('click', () => $('sheet').close());
 $('sheet').addEventListener('click', (event) => { if (event.target === $('sheet')) $('sheet').close(); });
 $('sheet').addEventListener('close', () => {
-  if (slides[current] && !userPaused) play(slides[current]);
+  if (view === 'videos' && slides[current] && !userPaused) play(slides[current]);
 });
 
 $('add-form').addEventListener('submit', async (event) => {
@@ -487,5 +511,3 @@ async function refresh(startId) {
       : notice('הפיד ריק', 'לחץ על הפלוס למעלה והדבק קישור לסרטון.'));
   }
 }
-
-refresh();
