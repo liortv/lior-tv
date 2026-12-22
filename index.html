@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body class="sound-on" data-screen="home">
   <div id="safe"></div>
@@ -41,6 +41,7 @@
 
   <main>
     <section id="home" class="screen">
+      <button id="streak" type="button"></button>
       <div class="brand"><img src="logo.svg" alt=""><h1 dir="ltr">Lior TV</h1></div>
       <div id="tiles"></div>
       <p id="version"></p>
@@ -55,6 +56,15 @@
       </form>
       <p id="search-count" role="status"></p>
       <div id="search-list"></div>
+    </section>
+    <section id="requests" class="screen">
+      <form id="request-form" novalidate>
+        <label for="request-text">מה לתקן או להוסיף באפליקציה?</label>
+        <textarea id="request-text" rows="3" maxlength="1000" placeholder="למשל: להגדיל את הכתב בלוח המבחנים"></textarea>
+        <button class="primary" type="submit">שמירת הבקשה</button>
+      </form>
+      <button id="request-copy" type="button" hidden></button>
+      <div id="request-list"></div>
     </section>
     <section id="discover" class="screen">
       <div class="glass empty"><h2>בקרוב</h2><p>כאן יופיעו בכל יום סרטונים חדשים שמתאימים לך.</p></div>
@@ -124,12 +134,30 @@
     </form>
   </dialog>
 
+  <dialog id="streak-sheet" aria-labelledby="streak-title">
+    <div id="streak-body"></div>
+    <button id="streak-close" class="plain" type="button">סגירה</button>
+  </dialog>
+  <dialog id="level-sheet" class="full" aria-labelledby="level-title">
+    <div id="level-stage"></div>
+    <h1 id="level-title" tabindex="-1" autofocus></h1>
+    <p id="level-text"></p>
+    <button id="level-close" class="primary" type="button">מעולה!</button>
+  </dialog>
+  <dialog id="wrapped" class="full" aria-label="הסיכום השבועי">
+    <div id="wrap-steps" aria-hidden="true"></div>
+    <button id="wrap-close" type="button" aria-label="סגירת הסיכום"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div id="wrap-pages" tabindex="0"></div>
+  </dialog>
+
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=10"></script>
-  <script src="app.js?v=10"></script>
-  <script src="tabs.js?v=10"></script>
-  <script src="exams.js?v=10"></script>
-  <script src="library.js?v=10"></script>
-  <script src="home.js?v=10"></script>
+  <script src="nets.js?v=11"></script>
+  <script src="app.js?v=11"></script>
+  <script src="tabs.js?v=11"></script>
+  <script src="exams.js?v=11"></script>
+  <script src="library.js?v=11"></script>
+  <script src="requests.js?v=11"></script>
+  <script src="streak.js?v=11"></script>
+  <script src="home.js?v=11"></script>
 </body>
 </html>

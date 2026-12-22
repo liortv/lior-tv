@@ -19,6 +19,7 @@ function watchSeen(video) {
     if (document.hidden) return;
     watched.add(video.key);
     write(WATCHED, [...watched].slice(-3000));
+    logWatched(video);
   }, 3000);
 }
 
@@ -133,6 +134,12 @@ const SUBJECTS = {
   'מלחמה': 'צה״ל|עזה|לבנון|חמאס|חיזבאללה|איראן|טיל|טילים|אזעקה|אזעקות|חטופים|לוחם|לוחמים',
   'מזג אוויר': 'גשם|גשמים|סערה|סופה|שלג|שרב|חמסין|שיטפון|שיטפונות|ברד',
   'מוזיקה': 'שיר|שירים|זמר|זמרת|קליפ|אלבום|הופעה|אירוויזיון|להקה',
+  'הפגנות': 'הפגנה|הפגנת|מפגינים|מפגין|מחאה|מחאת|הפגנות',
+  'פלילים': 'רצח|משטרה|משטרת|שוטר|שוטרים|מעצר|מעצרים|נעצר|נעצרו|חשוד|כלא|בית משפט|בית המשפט|גנב|עוקץ',
+  'כלכלה': 'כסף|אוצר|תקציב|תקציבי|מס|בנק|בנקים|הלוואה|מחירים|יוקר המחיה|בורסה',
+  'טכנולוגיה': 'בינה מלאכותית|בינה המלאכותית|ai|סייבר|אייפון|אפליקציה|רובוט',
+  'חדשות העולם': 'טראמפ|ארה״ב|ארצות הברית|רוסיה|רוסי|אוקראינה|אוקראיני|סין|בריטניה|צרפת|גרמניה|ניו יורק|מלך מרוקו',
+  'סדרות': 'סדרה|הסדרה|פרק|פרקים|הפרקים|ריאליטי|קופה ראשית|ישראל שידוך|ברקוני',
 };
 function subjectOf(text) {
   const subject = Object.keys(SUBJECTS).find((name) => plain(name) === plain(text).trim());
@@ -140,7 +147,8 @@ function subjectOf(text) {
 }
 
 function search(text) {
-  const related = subjectOf(text);  const words = plain(text).split(/\s+/).filter(Boolean);
+  const related = subjectOf(text);
+  const words = plain(text).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const everything = unique([...loadAdded(), ...shownTabs().flatMap((tab) => tab.videos), ...loose, ...loadSaved()]);
   return newestFirst(everything.filter((video) => {

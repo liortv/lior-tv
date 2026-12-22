@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 10;
+const VERSION = 11;
 
 // The buttons on the home screen. To add one, add a line here and a <section class="screen"> with the same id in index.html.
 const TILES = [
@@ -9,6 +9,7 @@ const TILES = [
   { screen: 'saved', title: 'מועדפים', text: savedCount, icon: '<path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-4.300L6 20V5.500a1 1 0 0 1 1-1z"/>' },
   { screen: 'search', title: 'חיפוש', text: () => 'סרטונים לפי מילה', icon: '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>' },
   { screen: 'discover', title: 'גלה', text: () => 'בקרוב', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>' },
+  { screen: 'requests', title: 'בקשות', text: requestCount, wide: true, low: true, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
 ];
 
 function nextExam() {
@@ -21,9 +22,12 @@ function savedCount() {
 }
 
 function renderHome() {
+  visit();
+  renderStreak();
+  celebrate();
   if (!$('tiles').children.length) {
     $('tiles').append(...TILES.map((tile) => {
-      const button = make('button', `glass tile${tile.wide ? ' wide' : ''}`);
+      const button = make('button', `glass tile${tile.wide ? ' wide' : ''}${tile.low ? ' low' : ''}`);
       button.type = 'button';
       button.dataset.screen = tile.screen;
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${tile.icon}</svg>`;
@@ -69,6 +73,7 @@ function display(screen, back = false) {
   if (screen === 'exams') renderExams();
   if (screen === 'saved') renderSaved();
   if (screen === 'search') renderSearch();
+  if (screen === 'requests') renderRequests();
   if (before !== screen) glide(before, screen, back);
   if (before === 'videos' && screen !== 'videos') { stopFeed(); watchMemory(false); }
   if (screen === 'videos' && before !== 'videos') startFeed();
@@ -144,6 +149,7 @@ document.addEventListener('pointerdown', (event) => {
 // The number of days left changes overnight, while the app may still be open.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
+  visit();
   fitScreen();
   if (view === 'home') renderHome();
   if (view === 'exams') renderExams();
