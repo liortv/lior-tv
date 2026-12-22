@@ -9,7 +9,11 @@ const feed = $('feed');
 let videos = [];      // [{ id, url }]
 let slides = [];      // one entry per video: { video, el, frame, ready, state, muted }
 let current = -1;
-let soundOn = false;
+const AHEAD = 5;       // how many videos to load in advance
+let soundOn = true;
+let unlocked = false;  // browsers allow sound only after the first touch
+let unlockedAt = 0;
+let preloadTimer = 0;
 let userPaused = false;
 let soundTimer = 0;
 let readyTimer = 0;
@@ -86,7 +90,7 @@ function build(startId) {
     el.className = 'slide';
     el.style.zIndex = videos.length - i;
     el.innerHTML = '<div class="cover"></div><div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint"></div>';
-    const slide = { video, el, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false };
+    const slide = { video, el, frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 };
     el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
     track.append(stop, el);
     return slide;
@@ -109,14 +113,15 @@ function mount(slide) {
   frame.allow = 'autoplay; encrypted-media; fullscreen';
   frame.title = 'סרטון טיקטוק';
   slide.frame = frame;
+  slide.since = Date.now();
   slide.el.prepend(frame);
 }
 
 function unmount(slide) {
   if (slide.frame) slide.frame.remove();
   slide.el.querySelector('.notice')?.remove();
-  slide.el.classList.remove('direct', 'soundtap', 'paused', 'covered');
-  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false });
+  slide.el.classList.remove('direct', 'soundtap', 'askSound', 'paused', 'covered');
+  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true, wanted: false, refused: 0 });
 }
 
 function send(slide, type) {
@@ -125,17 +130,39 @@ function send(slide, type) {
 
 function play(slide) {
   slide.wanted = true;
-  const loud = soundOn && slide === slides[current];
+  const isCurrent = slide === slides[current];
+  const loud = soundOn && unlocked && isCurrent && !slide.refused;
   send(slide, loud ? 'unMute' : 'mute');
   send(slide, 'play');
-  if (loud) checkSound(slide);
+  if (loud) {
+    slide.loudAt = Date.now();
+    checkSound(slide);
+  } else if (soundOn && isCurrent && !slide.refused) askForSound(slide);
+}
+
+function askForSound(slide) {
+  slide.el.querySelector('.hint').textContent = 'הקש פעם אחת כדי להפעיל קול';
+  slide.el.classList.add('askSound');
+}
+
+// Runs while a finger touches the screen. That is the only moment an iPhone may allow sound,
+// so it is used for every video already loaded, not just the one on screen.
+function unlockSound() {
+  if (navigator.userActivation && !navigator.userActivation.isActive) return false;
+  unlocked = true;
+  if (!soundOn) return true;
+  slides.forEach((slide, i) => {
+    if (i !== current && slide.ready && slide.muted && !slide.wanted && slide.state === 2) send(slide, 'unMute');
+  });
+  return true;
 }
 
 // A waiting player still loads: it is paused only once its first frames have arrived.
 function hold(slide) {
   slide.wanted = false;
+  if (slide.state !== 1) return;
   send(slide, 'mute');
-  if (slide.state === 1) send(slide, 'pause');
+  send(slide, 'pause');
 }
 
 // Makes a video the current one. Called in the middle of a swipe, so it only does quick things.
@@ -147,7 +174,8 @@ function show(index) {
   userPaused = false;
   clearTimeout(soundTimer);
   if (before) {
-    before.el.classList.remove('direct', 'soundtap', 'paused');
+    before.el.classList.remove('direct', 'soundtap', 'askSound', 'paused');
+    before.refused = 0;
     send(before, 'mute');
   }
   if (slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
@@ -156,14 +184,30 @@ function show(index) {
   watchLoading(slide);
 }
 
-// After the swipe ends: load the next video, keep the previous one, remove the rest.
-// TikTok limits how many players a site may load, so nothing else is loaded.
+// After the swipe ends: keep the previous video and the next ones, remove the rest.
 function settle() {
   slides.forEach((slide, i) => {
-    if (Math.abs(i - current) > 1) unmount(slide);
+    if (i < current - 1 || i > current + AHEAD) unmount(slide);
     else if (i !== current) hold(slide);
   });
-  if (slides[current + 1]) mount(slides[current + 1]);
+  preload();
+}
+
+// Loads the coming videos one after the other, nearest first, so they don't slow down the one playing.
+// If TikTok says it is overloaded, stop asking for more.
+function preload() {
+  clearTimeout(preloadTimer);
+  const coming = slides.slice(current, current + 1 + AHEAD);
+  if (coming.some((slide) => slide.el.querySelector('.notice'))) return;
+  const next = coming.find((slide) => !slide.frame);
+  if (!next) return;
+  const loading = coming.find((slide) => slide.frame && !slide.ready);
+  if (loading && Date.now() - loading.since < 2500) {
+    preloadTimer = setTimeout(preload, 500);
+    return;
+  }
+  mount(next);
+  preloadTimer = setTimeout(preload, 500);
 }
 
 // A player that says nothing never loaded: offer a retry. One that is alive but not ready wants a tap.
@@ -183,7 +227,14 @@ function needsTap(slide) {
 
 function togglePlay(slide) {
   if (slide !== slides[current] || !slide.ready) return;
-  if (slide.state === 1) {
+  if (Date.now() - unlockedAt < 600) return; // this tap already turned the sound on
+  if (soundOn && (!unlocked || slide.refused === 1)) {
+    if (!unlockSound()) return;
+    slide.el.classList.remove('askSound');
+    slide.retried = slide.refused === 1;
+    slide.refused = 0;
+    play(slide);
+  } else if (slide.state === 1) {
     userPaused = true;
     slide.wanted = false;
     slide.el.classList.add('paused', 'covered');
@@ -193,20 +244,35 @@ function togglePlay(slide) {
     slide.el.classList.remove('paused');
     play(slide);
   }
+  unlockSound();
 }
 
-// iPhones may refuse sound unless the finger touches the player itself. If that happens,
-// keep playing without sound and let the finger reach the player's own speaker button.
+feed.addEventListener('touchend', () => {
+  const first = !unlocked;
+  if (!unlockSound() || !first || !soundOn || !slides[current]) return;
+  unlockedAt = Date.now();
+  slides[current].el.classList.remove('askSound');
+  if (!userPaused) play(slides[current]);
+}, { passive: true });
+
 function checkSound(slide) {
   clearTimeout(soundTimer);
   soundTimer = setTimeout(() => {
-    if (slide !== slides[current] || userPaused || !soundOn || !slide.ready) return;
-    if (slide.state === 1 && !slide.muted) return;
-    send(slide, 'mute');
-    send(slide, 'play');
-    slide.el.querySelector('.hint').textContent = 'לקול: הקש על הרמקול שבתחתית הסרטון';
-    slide.el.classList.add('soundtap');
-  }, 1800);
+    if (slide !== slides[current] || userPaused || !soundOn || !slide.ready || slide.refused) return;
+    if (slide.state === 3) checkSound(slide); // still loading
+    else if (slide.state !== 1 || slide.muted) soundRefused(slide);
+  }, 900);
+}
+
+// The iPhone blocked sound for this video. Keep it playing silently and ask for a tap.
+// If a tap on the video was not enough, the player's own speaker button is the last resort.
+function soundRefused(slide) {
+  slide.refused = slide.retried ? 2 : 1;
+  send(slide, 'mute');
+  send(slide, 'play');
+  if (slide.refused === 1) return askForSound(slide);
+  slide.el.querySelector('.hint').textContent = 'לקול: הקש על הרמקול שבתחתית הסרטון';
+  slide.el.classList.add('soundtap');
 }
 
 window.addEventListener('message', (event) => {
@@ -224,6 +290,7 @@ window.addEventListener('message', (event) => {
     slide.el.classList.remove('direct');
     slide.el.querySelector('.notice')?.remove(); // it was only slow
     if (slide.wanted) play(slide); else send(slide, 'mute');
+    preload();
   } else if (data.type === 'onStateChange') {
     slide.state = data.value;
     if (data.value === 1) {
@@ -232,11 +299,15 @@ window.addEventListener('message', (event) => {
     } else if (data.value === 2) {
       // While paused, TikTok fills the player with "More videos". The cover hides it.
       slide.el.classList.add('covered');
-      if (isCurrent) slide.el.classList.add('paused'); // also when a tap on likes opened TikTok
+      if (isCurrent && slide.wanted && soundOn && unlocked && !slide.refused && Date.now() - (slide.loudAt || 0) < 1500) soundRefused(slide);
+      else if (isCurrent) slide.el.classList.add('paused'); // also when a tap on likes opened TikTok
     }
   } else if (data.type === 'onMute') {
     slide.muted = Boolean(data.value);
-    if (!slide.muted) slide.el.classList.remove('soundtap');
+    if (!slide.muted && isCurrent) {
+      slide.refused = 0;
+      slide.el.classList.remove('soundtap', 'askSound');
+    }
   } else if (data.type === 'onPlayerError') {
     if (data.value?.errorCode !== 3002) showError(slide, data.value?.errorCode);
     else if (isCurrent) needsTap(slide);
@@ -309,13 +380,14 @@ $('sound').addEventListener('click', () => {
   soundOn = !soundOn;
   document.body.classList.toggle('sound-on', soundOn);
   $('sound').setAttribute('aria-label', soundOn ? 'השתקה' : 'הפעלת קול');
+  unlockSound();
   const slide = slides[current];
   if (!slide) return;
-  slide.el.classList.remove('soundtap', 'paused');
+  slide.el.classList.remove('soundtap', 'askSound', 'paused');
+  slide.refused = 0;
   userPaused = false;
   play(slide);
 });
-
 function renderMine() {
   const added = loadAdded();
   $('mine').hidden = added.length === 0;
