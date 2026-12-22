@@ -1,18 +1,19 @@
 'use strict';
 
-const VERSION = 17;
+const VERSION = 18;
 
 // The screens of buttons. The home screen has only a few, and each opens a screen with everything that belongs to it.
 // Something new goes into one of the inner lists. It needs a line here and a <section class="screen"> with the same id in index.html.
 const MENUS = {
   home: [
-    { screen: 'hub-exams', title: 'מבחנים', tip: 'לוח, תרגול, כרטיסיות, סיכומים וציונים', text: nextExam, subject: () => upcoming()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
+    { screen: 'hub-exams', title: 'מבחנים', tip: 'מה ללמוד, לוח, תרגול, כרטיסיות, סיכומים וציונים', text: nextExam, subject: () => homeItems()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
     { screen: 'hub-study', title: 'לימודים', tip: 'מערכת, שיעורי בית, טיימר, סיכום שבועי וקלוד', text: homeworkText, subject: () => openWork()[0]?.subject, icon: '<path d="M12 7c-2-1.500-5-2-8-1.500v12c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-12c-3-.5-6 0-8 1.500zM12 7v12"/>' },
-    { screen: 'hub-videos', title: 'סרטונים', tip: 'הפיד, גלה, מועדפים, היסטוריה וחיפוש', icon: '<path d="M8 5.5v13l10.5-6.5z"/>' },
+    { screen: 'hub-videos', title: 'סרטונים', tip: 'הפיד, גלה, מועדפים, היסטוריה וחיפוש', text: focusText, icon: '<path d="M8 5.5v13l10.5-6.5z"/>' },
   ],
   'hub-exams': [
-    { screen: 'exams', title: 'לוח מבחנים', tip: 'מתי כל מבחן ומה ללמוד אליו', text: nextExam, subject: () => upcoming()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
-    { screen: 'quiz', title: 'מבחן תרגול', tip: 'שואל מהכרטיסיות ונותן ציון', text: quizText, icon: '<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.800a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.900-1.100 1.700M12 16.500h.01"/>' },
+    { act: openWhatNow, title: 'מה ללמוד עכשיו', tip: 'אומר לך במה להתחיל', text: whatNowText, subject: () => whatNow()?.item.subject, icon: '<path d="M9.500 18.500h5M10.500 21h3M12 3.500a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2v.1h5v-.1c0-.8.4-1.500 1-2A6 6 0 0 0 12 3.500z"/>' },
+    { screen: 'exams', title: 'לוח מבחנים', tip: 'מבחנים, עבודות, ומה ללמוד לכל אחד', text: nextExam, subject: () => homeItems()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
+    { screen: 'quiz', title: 'מבחן תרגול', tip: 'שואל, נותן ציון וחוזר על טעויות', text: quizText, icon: '<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.800a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.900-1.100 1.700M12 16.500h.01"/>' },
     { screen: 'cards', title: 'כרטיסיות', tip: 'שאלה, תשובה, ומה לא ידעת חוזר', text: allCardsText, icon: '<rect x="4" y="8.500" width="13" height="11" rx="2.500"/><path d="M8 8.500V7a2.500 2.500 0 0 1 2.500-2.500h7A2.500 2.500 0 0 1 20 7v6a2.500 2.500 0 0 1-2.500 2.500H17"/>' },
     { screen: 'notebook', title: 'סיכומים', tip: 'מה למדת בשיעור, לפי מקצוע', text: allNotesText, icon: '<path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7zM7 4v16M4.500 8H7M4.500 12H7M4.500 16H7M11 9h4.500M11 13h4.500"/>' },
     { screen: 'grades', title: 'ציונים ויעדים', tip: 'ממוצעים וכמה חסר ליעד', text: gradesText, icon: '<path d="M5 19.500V13M12 19.500V5M19 19.500V9"/>' },
@@ -40,11 +41,11 @@ const MENUS = {
     { screen: 'requests', title: 'בקשות', tip: 'רושמים מה לתקן או להוסיף', text: requestCount, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
   ],
 };
-const TITLES = { settings: 'הגדרות', ...Object.fromEntries(Object.values(MENUS).flat().filter((tile) => tile.screen).map((tile) => [tile.screen, tile.title])) };
+const TITLES = { settings: 'הגדרות', holidays: 'חגים וחופשות', ...Object.fromEntries(Object.values(MENUS).flat().filter((tile) => tile.screen).map((tile) => [tile.screen, tile.title])) };
 
 function nextExam() {
-  const [exam] = upcoming();
-  return exam ? `${exam.subject}: ${leftText(daysLeft(exam.date))}` : 'אין מבחנים קרובים';
+  const [exam] = homeItems();
+  return exam ? `${isExam(exam) ? '' : 'עבודה ב'}${exam.subject}: ${leftText(daysLeft(exam.date))}` : 'אין מבחנים קרובים';
 }
 function savedCount() {
   const count = loadSaved().length;
@@ -87,6 +88,7 @@ function renderHome() {
   renderToday();
   celebrate();
   renderMenu('home');
+  showFocus();
   $('version').textContent = `גרסה ${VERSION}${guard.crashes ? ` · נסגרה באמצע: ${guard.crashes}` : ''}`;
 }
 
@@ -96,6 +98,7 @@ const trail = []; // the screens to go back through
 
 function go(screen) {
   if (screen === view) return;
+  if (focusOn() && VIDEO_SCREENS.includes(screen)) return toast(`הסרטונים נעולים בזמן הלימוד. נפתחים בעוד ${countdown(phase().left)}.`);
   if (screen === 'videos') unlockSound(); // this tap may also allow sound
   trail.push(view);
   history.pushState({ depth: trail.length }, '');
@@ -123,6 +126,7 @@ function display(screen, back = false) {
   if (screen === 'set-colors') renderColors();
   if (screen === 'set-backup') renderBackup();
   if (screen === 'set-visits') renderVisits();
+  if (screen === 'holidays') renderHolidays();
   if (screen === 'exams') renderExams();
   if (screen === 'homework') renderHomework();
   if (screen === 'grades') renderGrades();

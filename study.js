@@ -76,7 +76,7 @@ function checklist(exam, foldable) {
   const box = make('div', 'checklist');
   const head = make(foldable ? 'button' : 'div', 'check-head');
   const count = make('small');
-  head.append(make('b', '', 'מה ללמוד'), count);
+  head.append(make('b', '', isExam(exam) ? 'מה ללמוד' : 'מה לעשות'), count);
   const bar = progressBar();
   const body = make('div');
   const list = make('ul', 'parts');
@@ -176,16 +176,18 @@ function greeting(hour = new Date().getHours()) {
 }
 
 function renderToday() {
-  const [exam] = upcoming();
+  const [exam] = homeItems();
   $('greeting').textContent = greeting();
   $('next-exam').replaceChildren(...(exam
-    ? [make('span', '', 'המבחן הכי קרוב:'), subjectName('b', exam.subject), make('span', '', leftText(daysLeft(exam.date)))]
+    ? [make('span', '', isExam(exam) ? 'המבחן הכי קרוב:' : 'העבודה הכי קרובה:'), subjectName('b', exam.subject), make('span', '', leftText(daysLeft(exam.date)))]
     : [make('span', '', 'אין מבחנים קרובים')]));
   renderBanners();
   renderWeekCard();
   renderDone();
   renderBackup();
   renderDay();
+  renderHolidayRow();
+  renderDaily();
   const parts = exam?.parts || [];
   const text = fillBar($('next-bar'), parts);
   $('next-done').textContent = parts.length ? text : '';
@@ -289,6 +291,7 @@ function tick() {
     return;
   }
   countRounds();
+  if (focusOn() && VIDEO_SCREENS.includes(view)) leaveVideos();
   const { rest, step } = phase(ms);
   if (step !== timer.step && !document.hidden) {
     timer.step = step;
@@ -299,11 +302,31 @@ function tick() {
   showTime();
 }
 
+// While the 25 minutes run, the videos are locked. They open in the break, when the timer is paused and when it ends.
+const VIDEO_SCREENS = ['hub-videos', 'videos', 'discover', 'saved', 'history', 'search'];
+const focusOn = () => timer.since > 0 && elapsed() <= FORGOTTEN && !phase().rest;
+const focusText = () => (focusOn() ? `נעול. נפתח בעוד ${countdown(phase().left)}` : '');
+function showFocus() {
+  const tile = $('tiles').querySelector('[data-screen=hub-videos]');
+  if (!tile) return;
+  tile.classList.toggle('locked', focusOn());
+  tile.setAttribute('aria-disabled', focusOn());
+  tile.querySelector('.tile-text').textContent = focusText();
+}
+function leaveVideos() {
+  if (view === 'videos' && playlist) { stopFeed(); playlist = null; videos = []; slides = []; current = -1; }
+  trail.length = 0;
+  display('home', true);
+  history.replaceState({ depth: 0 }, '');
+  toast('חוזרים ללמוד. הסרטונים ייפתחו שוב בסוף 25 הדקות.');
+}
+
 function showTime() {
   const { rest, left, total, round } = phase();
   const on = timerOn();
   const running = timer.since > 0;
   $('study-open').textContent = !on ? 'טיימר לימוד' : `${!running ? 'בעצירה' : rest ? 'הפסקה' : 'לומדים'} ${countdown(left)}`;
+  if (view === 'home') showFocus();
   if (view !== 'study') return;
   $('study').classList.toggle('resting', on && rest);
   $('study-time').textContent = countdown(left);
@@ -341,7 +364,7 @@ function renderStudy() {
 
 function openStudy(id) {
   if (id) setTimer({ exam: id });
-  else if (!timerOn() && !upcoming().some((e) => e.id === timer.exam)) setTimer({ exam: upcoming()[0]?.id || '' });
+  else if (!timerOn() && !upcoming().some((e) => e.id === timer.exam)) setTimer({ exam: homeItems()[0]?.id || '' });
   chartDay = -1;
   go('study');
 }

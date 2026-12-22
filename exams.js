@@ -7,11 +7,13 @@ const SOON = 3; // this many days or fewer gets the bright color
 
 // Kept only for a phone that used the app before version 14 and never changed its board. A new visitor gets an empty one.
 const FIRST_EXAMS = [
-  { id: 'geo', subject: 'גאוגרפיה', kind: 'פרויקט', date: '2026-12-25', note: '', done: false },
-  { id: 'eng', subject: 'אנגלית', kind: 'פרויקט', date: '2026-12-30', note: 'פרויקט קטן', done: false },
+  { id: 'geo', subject: 'גאוגרפיה', kind: 'עבודה', date: '2026-12-25', note: '', done: false },
+  { id: 'eng', subject: 'אנגלית', kind: 'עבודה', date: '2026-12-30', note: 'פרויקט קטן', done: false },
   { id: 'moed-b', subject: 'מועדי ב׳', kind: 'מבחן', date: '2027-01-04', note: 'צריך להירשם קודם!', done: false },
 ];
 
+// There are only two kinds: an exam, and a work that has to be handed in.
+const isExam = (item) => item.kind === 'מבחן';
 let exams = loadExams();
 let editing = null; // id of the item being edited, or null for a new one
 
@@ -21,14 +23,17 @@ function loadExams() {
     const used = localStorage.getItem('liortv.days');
     let list = Array.isArray(saved) ? saved : [];
     // Once, on a phone that already used the app: the three exams must be there, on the right dates.
-    if (used && localStorage.getItem(SETUP) !== '15') {
+    const setup = Number(localStorage.getItem(SETUP)) || 0;
+    if (used && setup < 15) {
       for (const exam of FIRST_EXAMS) {
         const found = list.find((e) => e.id === exam.id) || list.find((e) => e.subject === exam.subject && e.date === exam.date);
         list = found ? list.map((e) => (e === found ? { ...e, date: exam.date } : e)) : [...list, exam];
       }
     }
+    // Before version 18 a work was called a project or a hand-in. The geography one is a work, whatever was written.
+    list = list.map((e) => (['פרויקט', 'הגשה'].includes(e.kind) || (setup < 18 && e.id === 'geo') ? { ...e, kind: 'עבודה' } : e));
     localStorage.setItem(EXAMS, JSON.stringify(list));
-    localStorage.setItem(SETUP, '15');
+    localStorage.setItem(SETUP, '18');
     return list;
   } catch { return []; }
 }
@@ -72,6 +77,12 @@ function dateText(text) {
 
 function upcoming() {
   return exams.filter((e) => !e.done && daysLeft(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// What the home screen talks about: exams, and works only when there is no exam ahead.
+function homeItems() {
+  const list = upcoming();
+  return list.some(isExam) ? list.filter(isExam) : list;
 }
 
 function make(tag, className, text) {
@@ -135,14 +146,15 @@ function examCard(exam) {
 function renderExams() {
   const byDate = (a, b) => a.date.localeCompare(b.date);
   const groups = [
-    ['', upcoming()],
+    ['מבחנים', upcoming().filter(isExam)],
+    ['עבודות', upcoming().filter((e) => !isExam(e))],
     ['התאריך עבר', exams.filter((e) => !e.done && daysLeft(e.date) < 0).sort(byDate).reverse()],
     ['עשיתי', exams.filter((e) => e.done).sort(byDate).reverse()],
   ];
   const parts = [];
-  if (!groups[0][1].length) {
+  if (!upcoming().length) {
     const empty = make('div', 'glass empty');
-    empty.append(make('h2', '', 'אין מבחנים קרובים'), make('p', '', 'לחץ על הפלוס למעלה כדי להוסיף מבחן, הגשה או פרויקט.'));
+    empty.append(make('h2', '', 'אין מבחנים ואין עבודות'), make('p', '', 'לחץ על הפלוס למעלה כדי להוסיף מבחן או עבודה.'));
     parts.push(empty);
   }
   for (const [title, list] of groups) {

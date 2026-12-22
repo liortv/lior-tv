@@ -26,6 +26,11 @@ function openCards(id) {
 const WEIGHTS = [10, 3, 1.5, 0.8, 0.4];
 const weight = (card) => (card.level === undefined ? 4 : WEIGHTS[Math.min(card.level, 4)]);
 
+// Some of the cards, without repeats. What wasn't known has a much better chance to be in, and to be early.
+function pickCards(cards, count) {
+  return cards.map((card) => ({ card, luck: Math.random() ** (1 / weight(card)) })).sort((a, b) => b.luck - a.luck).slice(0, count).map(({ card }) => card);
+}
+
 function nextCard(cards) {
   const rest = Math.min(2, cards.length - 1); // the last ones wait a little, so a card doesn't return at once
   const waiting = rest ? asked.slice(-rest) : [];

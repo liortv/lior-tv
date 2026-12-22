@@ -200,12 +200,12 @@ function examDay(exam) {
 }
 let bannersShown = '';
 function renderBanners() {
-  const near = upcoming().filter((exam) => daysLeft(exam.date) <= 1);
+  const near = homeItems().filter((exam) => daysLeft(exam.date) <= 1);
   // Drawn again only when something changed, so what was opened stays open.
   const now = JSON.stringify([dayKey(), near, near.map((exam) => [notesOf(exam.subject), cardsAbout(exam.subject), subjectColor(exam.subject)])]);
   if (now === bannersShown) return;
   bannersShown = now;
-  $('banners').replaceChildren(...near.map((exam) => (daysLeft(exam.date) === 0 && (notesOf(exam.subject).length || cardsAbout(exam.subject).length) ? examDay(exam) : examBanner(exam))));
+  $('banners').replaceChildren(...near.map((exam) => (daysLeft(exam.date) === 0 && isExam(exam) && (notesOf(exam.subject).length || cardsAbout(exam.subject).length) ? examDay(exam) : examBanner(exam))));
 }
 
 /* ---------- the weekly summary ---------- */
@@ -346,9 +346,10 @@ function openQuiz(id) {
 }
 function startQuiz(exam, only) {
   const cards = only || quizCards(exam);
+  const picked = pickCards(cards, QUIZ_MOST);
   quiz = {
-    exam: exam.id, subject: exam.subject, at: 0, right: 0, picked: '', wrong: [], part: Boolean(only),
-    list: shuffle(cards).slice(0, QUIZ_MOST).map((card) => ({ card, options: shuffle([card.a, ...shuffle(wrongAnswers(card, exam.cards)).slice(0, 3)]) })),
+    total: picked.length, exam: exam.id, subject: exam.subject, at: 0, right: 0, picked: '', wrong: [], part: Boolean(only),
+    list: picked.map((card) => ({ card, options: shuffle([card.a, ...shuffle(wrongAnswers(card, exam.cards)).slice(0, 3)]) })),
   };
   renderQuiz();
 }
@@ -379,7 +380,7 @@ function renderQuiz() {
   button.type = 'button';
   if (ready >= QUIZ_LEAST) {
     const count = Math.min(ready, QUIZ_MOST);
-    card.append(make('p', '', `${count} שאלות מהכרטיסיות שלך, עם כמה תשובות לבחירה. בסוף תקבל ציון.`));
+    card.append(make('p', '', `${count} שאלות מהכרטיסיות שלך, עם כמה תשובות לבחירה. מה שטעית בו מגיע יותר, וחוזר שוב בסוף. אחר כך תקבל ציון.`));
     if (last) card.append(make('p', 'note', `הציון האחרון שלך: ${last.score} (${dayText(toDate(last.day))})`));
     button.textContent = 'מתחילים';
     button.dataset.tip = 'מציג את השאלה הראשונה';
@@ -395,7 +396,7 @@ function renderQuiz() {
 }
 
 function drawQuestion() {
-  const { card, options } = quiz.list[quiz.at];
+  const { card, options, again } = quiz.list[quiz.at];
   const bar = progressBar();
   bar.firstChild.style.width = `${(quiz.at / quiz.list.length) * 100}%`;
   const box = paint(make('div', 'quiz-question'), quiz.subject);
@@ -403,9 +404,8 @@ function drawQuestion() {
   question.dir = 'auto';
   question.tabIndex = -1;
   box.append(question);
-  const next = make('button', 'primary', quiz.at + 1 < quiz.list.length ? 'לשאלה הבאה' : 'לציון');
+  const next = make('button', 'primary');
   next.type = 'button';
-  next.dataset.tip = quiz.at + 1 < quiz.list.length ? 'ממשיך הלאה' : 'מראה איך הלך';
   next.addEventListener('click', () => {
     quiz.at++;
     quiz.picked = '';
@@ -425,6 +425,9 @@ function drawQuestion() {
       button.classList.toggle('wrong', options[i] === quiz.picked && !right);
     });
     next.hidden = !quiz.picked;
+    const more = quiz.at + 1 < quiz.list.length; // a mistake adds one more question
+    next.textContent = more ? 'לשאלה הבאה' : 'לציון';
+    next.dataset.tip = more ? 'ממשיך הלאה' : 'מראה איך הלך';
     say.textContent = !quiz.picked ? '' : quiz.picked === card.a ? 'נכון!' : 'לא נכון. התשובה הנכונה מסומנת בירוק.';
   };
   answers.append(...options.map((text) => {
@@ -435,11 +438,15 @@ function drawQuestion() {
       if (quiz.picked) return;
       quiz.picked = text;
       const knew = text === card.a;
-      if (knew) quiz.right++;
-      else {
-        quiz.wrong.push(card);
-        // It will also come back more often among the flash cards.
-        if (exams.some((exam) => exam.id === quiz.exam)) saveCards(quiz.exam, cardsOf(quiz.exam).map((c) => (c.id === card.id ? { ...c, level: 0 } : c)));
+      if (!again) {
+        if (knew) quiz.right++;
+        else {
+          quiz.wrong.push(card);
+          quiz.list.push({ card, options: shuffle(options), again: true }); // once more at the end, without changing the score
+        }
+        // A mistake will also come back more often among the flash cards and in the next practice exams.
+        const level = knew ? Math.min((card.level || 0) + 1, 4) : 0;
+        if (exams.some((exam) => exam.id === quiz.exam)) saveCards(quiz.exam, cardsOf(quiz.exam).map((c) => (c.id === card.id ? { ...c, level } : c)));
       }
       logCard(quiz.subject, knew);
       show();
@@ -451,20 +458,20 @@ function drawQuestion() {
   stop.type = 'button';
   stop.dataset.tip = 'יוצא מהמבחן בלי ציון';
   stop.addEventListener('click', () => { quiz = null; renderQuiz(); });
-  $('quiz-body').replaceChildren(make('p', 'deck-known', `שאלה ${quiz.at + 1} מתוך ${quiz.list.length}`), bar, box, answers, say, next, stop);
+  $('quiz-body').replaceChildren(make('p', 'deck-known', again ? 'שוב מה שטעית בו. זה לא משנה את הציון.' : `שאלה ${quiz.at + 1} מתוך ${quiz.total}`), bar, box, answers, say, next, stop);
 }
 
-const quizScore = () => Math.round((quiz.right / quiz.list.length) * 100);
+const quizScore = () => Math.round((quiz.right / quiz.total) * 100);
 function endQuiz() {
   if (quiz.part) return; // only the mistakes again: not a real grade
-  write(QUIZZES, [...loadList(QUIZZES), { day: dayKey(), exam: quiz.exam, subject: quiz.subject, score: quizScore(), total: quiz.list.length }]);
+  write(QUIZZES, [...loadList(QUIZZES), { day: dayKey(), exam: quiz.exam, subject: quiz.subject, score: quizScore(), total: quiz.total }]);
 }
 function drawScore() {
   const score = quizScore();
   const exam = exams.find((e) => e.id === quiz.exam);
   const card = paint(make('div', 'glass average'), quiz.subject);
   const words = score >= 85 ? 'אתה מוכן!' : score >= 70 ? 'כמעט מוכן. עוד קצת חזרה.' : 'עוד לא מוכן. כדאי לחזור על החומר.';
-  card.append(make('span', '', quiz.part ? 'חזרה על הטעויות' : `מבחן תרגול ב${quiz.subject}`), make('strong', '', `${score}`), make('b', '', words), make('small', '', `ענית נכון על ${quiz.right} מתוך ${quiz.list.length}`));
+  card.append(make('span', '', quiz.part ? 'חזרה על הטעויות' : `מבחן תרגול ב${quiz.subject}`), make('strong', '', `${score}`), make('b', '', words), make('small', '', `ענית נכון על ${quiz.right} מתוך ${quiz.total}`));
   const parts = [card];
   if (quiz.wrong.length) {
     const list = make('ul', 'cards');

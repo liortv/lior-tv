@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=17">
-  <script src="theme.js?v=17"></script>
+  <link rel="stylesheet" href="style.css?v=18">
+  <script src="theme.js?v=18"></script>
 </head>
 <body class="sound-on" data-screen="home">
   <div id="safe"></div>
@@ -64,6 +64,7 @@
       </div>
       <div id="today" class="glass">
         <h2 id="greeting"></h2>
+        <button id="holiday-row" type="button" data-screen="holidays"></button>
         <button id="day-row" type="button"></button>
         <button id="next-exam" type="button" data-screen="exams"></button>
         <div id="next-bar" class="progress"><i></i></div>
@@ -74,6 +75,7 @@
         </div>
         <button id="done-open" class="quiet" type="button"></button>
       </div>
+      <div id="daily" class="glass" hidden></div>
       <div id="tiles" class="menu"></div>
       <p id="version"></p>
     </section>
@@ -185,6 +187,7 @@
         <label class="file-button"><input id="restore-file" type="file"><span>שחזור</span></label>
       </div>
     </section>
+    <section id="holidays" class="screen"><div id="holiday-list"></div></section>
     <section id="set-visits" class="screen">
       <div class="glass panel">
         <dl class="wrap-sum">
@@ -255,8 +258,7 @@
       <fieldset>
         <legend>מה זה?</legend>
         <label><input type="radio" name="kind" value="מבחן" checked><span>מבחן</span></label>
-        <label><input type="radio" name="kind" value="הגשה"><span>הגשה</span></label>
-        <label><input type="radio" name="kind" value="פרויקט"><span>פרויקט</span></label>
+        <label><input type="radio" name="kind" value="עבודה"><span>עבודה</span></label>
       </fieldset>
       <label for="exam-date">תאריך</label>
       <input id="exam-date" type="date">
@@ -409,6 +411,11 @@
       <button id="done-close" class="plain" type="button">ביטול</button>
     </form>
   </dialog>
+  <dialog id="now-sheet" aria-labelledby="now-title">
+    <h1 id="now-title" tabindex="-1" autofocus>מה ללמוד עכשיו?</h1>
+    <div id="now-body"></div>
+    <button id="now-close" class="plain" type="button">סגירה</button>
+  </dialog>
   <datalist id="subjects"></datalist>
 
   <div id="lock" hidden>
@@ -424,25 +431,26 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=17"></script>
-  <script src="app.js?v=17"></script>
-  <script src="tabs.js?v=17"></script>
-  <script src="exams.js?v=17"></script>
-  <script src="library.js?v=17"></script>
-  <script src="history.js?v=17"></script>
-  <script src="discover.js?v=17"></script>
-  <script src="requests.js?v=17"></script>
-  <script src="streak.js?v=17"></script>
-  <script src="study.js?v=17"></script>
-  <script src="school.js?v=17"></script>
-  <script src="planner.js?v=17"></script>
-  <script src="colors.js?v=17"></script>
-  <script src="cards.js?v=17"></script>
-  <script src="lock.js?v=17"></script>
-  <script src="learn.js?v=17"></script>
-  <script src="visits.js?v=17"></script>
-  <script src="backup.js?v=17"></script>
-  <script src="tips.js?v=17"></script>
-  <script src="home.js?v=17"></script>
+  <script src="nets.js?v=18"></script>
+  <script src="app.js?v=18"></script>
+  <script src="tabs.js?v=18"></script>
+  <script src="exams.js?v=18"></script>
+  <script src="library.js?v=18"></script>
+  <script src="history.js?v=18"></script>
+  <script src="discover.js?v=18"></script>
+  <script src="requests.js?v=18"></script>
+  <script src="streak.js?v=18"></script>
+  <script src="study.js?v=18"></script>
+  <script src="school.js?v=18"></script>
+  <script src="planner.js?v=18"></script>
+  <script src="colors.js?v=18"></script>
+  <script src="cards.js?v=18"></script>
+  <script src="lock.js?v=18"></script>
+  <script src="learn.js?v=18"></script>
+  <script src="coach.js?v=18"></script>
+  <script src="visits.js?v=18"></script>
+  <script src="backup.js?v=18"></script>
+  <script src="tips.js?v=18"></script>
+  <script src="home.js?v=18"></script>
 </body>
 </html>
