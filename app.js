@@ -79,7 +79,7 @@ function build(startId) {
     const el = document.createElement('section');
     el.className = 'slide';
     el.innerHTML = '<div class="touch"></div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="hint">הקש על הסרטון. להמשך, החלק כאן למעלה</div>';
-    const slide = { video, el, frame: null, ready: false, state: -1, muted: true };
+    const slide = { video, el, frame: null, alive: false, ready: false, state: -1, muted: true };
     el.querySelector('.touch').addEventListener('click', () => togglePlay(slide));
     feed.append(el);
     return slide;
@@ -107,7 +107,7 @@ function unmount(slide) {
   if (slide.frame) slide.frame.remove();
   slide.el.querySelector('.notice')?.remove();
   slide.el.classList.remove('direct', 'paused');
-  Object.assign(slide, { frame: null, ready: false, state: -1, muted: true });
+  Object.assign(slide, { frame: null, alive: false, ready: false, state: -1, muted: true });
 }
 
 function send(slide, type) {
@@ -127,11 +127,7 @@ function show(index) {
   current = index;
   userPaused = false;
   clearTimeout(soundTimer);
-  clearTimeout(readyTimer);
-  readyTimer = setTimeout(() => {
-    const slide = slides[index];
-    if (index === current && slide && !slide.ready && !slide.el.querySelector('.notice')) slide.el.classList.add('direct');
-  }, 6000);
+  watchLoading(slides[index]);
   slides.forEach((slide, i) => {
     if (Math.abs(i - index) > 1) return unmount(slide);
     if (i === index && slide.el.querySelector('.notice')) unmount(slide); // failed while waiting, try again
@@ -140,6 +136,16 @@ function show(index) {
     if (i === index) start(slide);
     else send(slide, 'pause');
   });
+}
+
+// A player that says nothing never loaded: offer a retry. One that is alive but not ready wants a tap.
+function watchLoading(slide) {
+  clearTimeout(readyTimer);
+  readyTimer = setTimeout(() => {
+    if (slide !== slides[current] || slide.ready || slide.el.querySelector('.notice')) return;
+    if (slide.alive) slide.el.classList.add('direct');
+    else showError(slide, 2000);
+  }, 8000);
 }
 
 function togglePlay(slide) {
@@ -160,16 +166,18 @@ function checkSound(slide) {
 
 window.addEventListener('message', (event) => {
   if (event.origin !== PLAYER) return;
+  const slide = slides.find((s) => s.frame && s.frame.contentWindow === event.source);
+  if (!slide) return;
+  slide.alive = true;
   let data = event.data;
   if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }
   if (!data || !data['x-tiktok-player']) return;
-  const slide = slides.find((s) => s.frame && s.frame.contentWindow === event.source);
-  if (!slide) return;
   const isCurrent = slide === slides[current];
 
   if (data.type === 'onPlayerReady') {
     slide.ready = true;
     slide.el.classList.remove('direct');
+    slide.el.querySelector('.notice')?.remove(); // it was only slow
     if (isCurrent) start(slide); else send(slide, 'mute');
   } else if (data.type === 'onStateChange') {
     slide.state = data.value;
@@ -197,7 +205,7 @@ function showError(slide, code) {
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = 'ניסיון נוסף';
-  retry.addEventListener('click', () => { unmount(slide); mount(slide); });
+  retry.addEventListener('click', () => { unmount(slide); mount(slide); watchLoading(slide); });
   const link = document.createElement('a');
   link.href = slide.video.url;
   link.target = '_blank';

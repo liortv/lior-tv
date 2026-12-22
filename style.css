@@ -50,6 +50,7 @@ header {
 .slide iframe {
   position: absolute; top: 0; bottom: var(--bottom); left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 560px; height: calc(100% - var(--bottom)); border: 0; background: #000;
+  color-scheme: light; /* matches the player's page, otherwise the browser paints it white while loading */
 }
 /* The TikTok player swallows touches, so this layer catches swipes and taps. */
 .touch { position: absolute; inset: 0; z-index: 2; }
