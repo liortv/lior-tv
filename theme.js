@@ -97,3 +97,6 @@ function renderSettings() {
 document.addEventListener('DOMContentLoaded', () => {
   $('look-move').addEventListener('click', () => changeLook({ still: !look.still }));
 });
+
+// Until the password was typed once, the app is hidden from the first moment. The rest is in lock.js.
+try { if (localStorage.getItem('liortv.passok') !== 'true') document.documentElement.classList.add('locked'); } catch { document.documentElement.classList.add('locked'); }

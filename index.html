@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lior TV</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, noimageindex"> <!-- keeps the site out of search engines -->
   <meta name="theme-color" content="#1B1436">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -12,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=13">
-  <script src="theme.js?v=13"></script>
+  <link rel="stylesheet" href="style.css?v=14">
+  <script src="theme.js?v=14"></script>
 </head>
 <body class="sound-on" data-screen="home">
   <div id="safe"></div>
@@ -37,6 +38,8 @@
       <button id="add-exam" type="button" aria-label="הוספת מבחן או הגשה">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
+      <button id="add-grade" type="button" aria-label="הוספת ציון"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="add-homework" type="button" aria-label="הוספת שיעורי בית"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
   </header>
 
@@ -72,6 +75,8 @@
       <div id="study-exams" class="chips" role="group" aria-label="מה לומדים עכשיו"></div>
       <div id="study-list"></div>
     </section>
+    <section id="grades" class="screen"><div id="grade-list"></div></section>
+    <section id="homework" class="screen"><div id="homework-list"></div></section>
     <section id="saved" class="screen"><div id="saved-list"></div></section>
     <section id="search" class="screen">
       <form id="search-form" role="search">
@@ -114,6 +119,8 @@
       <button id="look-move" class="glass panel switch" type="button" role="switch">
         <span><strong>תנועה ברקע</strong><small>אפשר לכבות כדי לחסוך סוללה</small></span><i></i>
       </button>
+      <h2 class="group">סיסמה</h2>
+      <button id="pass-open" class="glass panel switch" type="button"><strong>שינוי סיסמה</strong></button>
     </section>
   </main>
 
@@ -196,17 +203,75 @@
     <div id="wrap-pages" tabindex="0"></div>
   </dialog>
 
+  <dialog id="grade-sheet" aria-labelledby="grade-title">
+    <form id="grade-form" novalidate>
+      <h1 id="grade-title" tabindex="-1" autofocus></h1>
+      <label for="grade-subject">מקצוע</label>
+      <input id="grade-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <label for="grade-date">תאריך המבחן</label>
+      <input id="grade-date" type="date">
+      <label for="grade-score">ציון (0 עד 100)</label>
+      <input id="grade-score" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
+      <p id="grade-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="grade-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
+  <dialog id="homework-sheet" aria-labelledby="homework-title">
+    <form id="homework-form" novalidate>
+      <h1 id="homework-title" tabindex="-1" autofocus></h1>
+      <label for="homework-subject">מקצוע</label>
+      <input id="homework-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <label for="homework-text">מה צריך לעשות?</label>
+      <input id="homework-text" type="text" autocomplete="off" maxlength="160">
+      <label for="homework-date">עד מתי?</label>
+      <input id="homework-date" type="date">
+      <p id="homework-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="homework-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
+  <dialog id="pass-sheet" aria-labelledby="pass-title">
+    <form id="pass-form" novalidate>
+      <h1 id="pass-title" tabindex="-1" autofocus>שינוי סיסמה</h1>
+      <label for="pass-old">הסיסמה הנוכחית</label>
+      <input id="pass-old" type="password" autocomplete="current-password">
+      <label for="pass-new">סיסמה חדשה</label>
+      <input id="pass-new" type="password" autocomplete="new-password">
+      <label for="pass-new2">הסיסמה החדשה שוב</label>
+      <input id="pass-new2" type="password" autocomplete="new-password">
+      <p id="pass-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="pass-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
+  <datalist id="subjects"></datalist>
+
+  <div id="lock" hidden>
+    <form id="lock-form" novalidate>
+      <img src="logo.svg" alt="">
+      <h1 id="lock-title"></h1>
+      <p id="lock-text"></p>
+      <input id="lock-pass" type="password" aria-label="סיסמה" placeholder="סיסמה">
+      <div id="lock-again"><input id="lock-pass2" type="password" autocomplete="new-password" aria-label="הסיסמה שוב" placeholder="הסיסמה שוב"></div>
+      <p id="lock-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">כניסה</button>
+    </form>
+  </div>
+
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=13"></script>
-  <script src="app.js?v=13"></script>
-  <script src="tabs.js?v=13"></script>
-  <script src="exams.js?v=13"></script>
-  <script src="library.js?v=13"></script>
-  <script src="history.js?v=13"></script>
-  <script src="discover.js?v=13"></script>
-  <script src="requests.js?v=13"></script>
-  <script src="streak.js?v=13"></script>
-  <script src="study.js?v=13"></script>
-  <script src="home.js?v=13"></script>
+  <script src="nets.js?v=14"></script>
+  <script src="app.js?v=14"></script>
+  <script src="tabs.js?v=14"></script>
+  <script src="exams.js?v=14"></script>
+  <script src="library.js?v=14"></script>
+  <script src="history.js?v=14"></script>
+  <script src="discover.js?v=14"></script>
+  <script src="requests.js?v=14"></script>
+  <script src="streak.js?v=14"></script>
+  <script src="study.js?v=14"></script>
+  <script src="school.js?v=14"></script>
+  <script src="home.js?v=14"></script>
+  <script src="lock.js?v=14"></script>
 </body>
 </html>

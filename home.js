@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 13;
+const VERSION = 14;
 
 // The buttons on the home screen. To add one, add a line here and a <section class="screen"> with the same id in index.html.
 const TILES = [
@@ -8,6 +8,8 @@ const TILES = [
   { screen: 'discover', title: 'גלה', text: discoverCount, icon: '<circle cx="12" cy="12" r="8.500"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>' },
   { screen: 'history', title: 'היסטוריה', text: () => 'מה שכבר היה', icon: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4.500v4h4M12 8v4.500l3 1.800"/>' },
   { screen: 'exams', title: 'לוח מבחנים', text: nextExam, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
+  { screen: 'homework', title: 'שיעורי בית', text: homeworkText, icon: '<path d="M5 5.500h9M5 10.500h6M5 15.500h5M13 16.500l2.500 2.500 5-6"/>' },
+  { screen: 'grades', title: 'ציונים', text: gradesText, icon: '<path d="M5 19.500V13M12 19.500V5M19 19.500V9"/>' },
   { screen: 'saved', title: 'מועדפים', text: savedCount, icon: '<path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-4.300L6 20V5.500a1 1 0 0 1 1-1z"/>' },
   { screen: 'search', title: 'חיפוש', text: () => 'סרטונים לפי מילה', icon: '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>' },
   { screen: 'requests', title: 'בקשות', text: requestCount, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
@@ -75,6 +77,8 @@ function display(screen, back = false) {
   $('back-text').textContent = trail.length > 1 ? 'חזרה' : 'בית';
   if (screen === 'home') renderHome();
   if (screen === 'exams') renderExams();
+  if (screen === 'homework') renderHomework();
+  if (screen === 'grades') renderGrades();
   if (screen === 'saved') renderSaved();
   if (screen === 'search') renderSearch();
   if (screen === 'requests') renderRequests();
@@ -166,6 +170,7 @@ document.addEventListener('visibilitychange', () => {
   fitScreen();
   if (view === 'home') renderHome();
   if (view === 'exams') renderExams();
+  if (view === 'homework') renderHomework();
   if (view === 'discover') renderDiscover();
 });
 $('gear').addEventListener('click', () => go('settings'));

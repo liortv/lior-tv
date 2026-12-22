@@ -160,7 +160,7 @@ let celebrateTimer = 0;
 function celebrate() {
   clearTimeout(celebrateTimer);
   celebrateTimer = setTimeout(() => {
-    if (view !== 'home' || document.hidden || document.querySelector('dialog[open]')) return;
+    if (locked() || view !== 'home' || document.hidden || document.querySelector('dialog[open]')) return;
     const level = levelOf(streak());
     const before = read(LEVEL, 0);
     if (level !== before) write(LEVEL, level);

@@ -4,7 +4,7 @@
 const EXAMS = 'liortv.exams';
 const SOON = 3; // this many days or fewer gets the bright color
 
-// Shown only the first time the board is opened on a phone.
+// Kept only for a phone that used the app before version 14 and never changed its board. A new visitor gets an empty one.
 const FIRST_EXAMS = [
   { id: 'geo', subject: 'גאוגרפיה', kind: 'פרויקט', date: '2026-12-25', note: '', done: false },
   { id: 'eng', subject: 'אנגלית', kind: 'פרויקט', date: '2026-12-30', note: 'פרויקט קטן', done: false },
@@ -17,8 +17,11 @@ let editing = null; // id of the item being edited, or null for a new one
 function loadExams() {
   try {
     const saved = JSON.parse(localStorage.getItem(EXAMS));
-    return Array.isArray(saved) ? saved : FIRST_EXAMS;
-  } catch { return FIRST_EXAMS; }
+    if (Array.isArray(saved)) return saved;
+    const list = localStorage.getItem('liortv.days') ? FIRST_EXAMS : [];
+    localStorage.setItem(EXAMS, JSON.stringify(list));
+    return list;
+  } catch { return []; }
 }
 
 function saveExams(list) {
@@ -92,6 +95,7 @@ function examCard(exam) {
   add(exam.done ? 'עוד לא עשיתי' : 'עשיתי', () => {
     saveExams(exams.map((e) => (e.id === exam.id ? { ...e, done: !e.done } : e)));
   });
+  if (exam.done || days <= 0) add(gradeOf(exam.id) ? `ציון: ${scoreText(gradeOf(exam.id).score)}` : 'ציון', () => openExamGrade(exam));
   if (!exam.done && days >= 0) add('ללמוד', () => openStudy(exam.id));
   add('עריכה', () => openExam(exam));
   add('מחיקה', () => {
