@@ -4,14 +4,13 @@
 const BACKUP = 'liortv.backup'; // { at: the last backup, later: don't remind before }
 const WEEK_MS = 7 * 864e5;
 // Belongs to this phone only: the password, the running timer and technical notes.
-const NOT_SAVED = [PASS, PASS_OK, GUARD, BACKUP, TIMER, MINE, VISITS, UNSENT, ALIVE, REPORTED];
+const NOT_SAVED = [PASS, PASS_OK, BACKUP, TIMER, MINE, VISITS, UNSENT, ALIVE, REPORTED];
 
 /* ---------- backup ---------- */
 
 const ownKeys = () => Object.keys(localStorage).filter((key) => key.startsWith('liortv.') && !NOT_SAVED.includes(key));
 
 function backupFile() {
-  if (pastTimer) savePast(); // the history is written with a small delay
   const data = Object.fromEntries(ownKeys().map((key) => [key, localStorage.getItem(key)]));
   const text = JSON.stringify({ app: 'Lior TV', version: VERSION, at: Date.now(), data });
   return new File([text], `lior-tv-${dayKey()}.json`, { type: 'application/json' });

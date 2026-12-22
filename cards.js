@@ -55,6 +55,7 @@ function renderCards() {
   if (!deck) {
     $('deck-play').replaceChildren(emptyCard('אין מבחנים בלוח', 'כרטיסיות שייכות למבחן. קודם הוסף מבחן בלוח המבחנים.'));
     $('deck-list').replaceChildren();
+    $('known').hidden = true;
     return;
   }
   asked = [];
@@ -117,7 +118,31 @@ function showCard() {
   $('deck-play').replaceChildren(make('p', 'deck-known', `ידעת ${known} מתוך ${cards.length}`), bar, button, hint, answers);
 }
 
+// How much of every subject is already known: the cards whose last answer was right, out of all its cards.
+function renderKnown() {
+  const subjects = new Map();
+  exams.forEach((exam) => { if (exam.cards?.length && !subjects.has(sameName(exam.subject))) subjects.set(sameName(exam.subject), exam.subject); });
+  const list = [...subjects.values()].map((name) => {
+    const cards = cardsAbout(name);
+    return { name, cards, known: cards.filter((card) => card.level > 0).length };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  $('known').hidden = !list.length;
+  $('known-list').replaceChildren(...list.map(({ name, cards, known }) => {
+    const li = paint(make('li'), name);
+    const top = make('div', 'known-top');
+    top.append(subjectName('b', name), make('strong', '', `${Math.round((known / cards.length) * 100)}%`));
+    const bar = make('span', 'goal-bar');
+    const fill = make('i');
+    fill.style.width = `${(known / cards.length) * 100}%`;
+    bar.append(fill);
+    const fresh = cards.filter((card) => card.level === undefined).length;
+    li.append(top, bar, make('small', '', `ידעת ${known} מתוך ${cardsText(cards.length)}${fresh ? `, ${fresh === 1 ? 'אחת עוד לא נשאלה' : `${fresh} עוד לא נשאלו`}` : ''}`));
+    return li;
+  }));
+}
+
 function drawDeckList() {
+  renderKnown();
   const cards = cardsOf(deck);
   const id = deck;
   $('deck-count').textContent = cards.length ? cardsText(cards.length) : '';

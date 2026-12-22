@@ -61,7 +61,7 @@ window.addEventListener('error', (event) => {
     if (file.startsWith(location.origin) && navigator.onLine) watcher.report('קובץ של האפליקציה לא נטען', file.split('/').pop());
     return;
   }
-  if (!event.filename?.startsWith(location.origin)) return; // from inside a video player
+  if (!event.filename?.startsWith(location.origin)) return; // not from this app
   watcher.report(`שגיאה: ${watcher.clean(event.message)}`, `${event.filename.split('/').pop().split('?')[0]}:${event.lineno}`);
 }, true);
 window.addEventListener('unhandledrejection', ({ reason }) => {

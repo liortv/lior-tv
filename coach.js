@@ -125,47 +125,78 @@ document.addEventListener('visibilitychange', () => {
 
 // The official calendar of the Ministry of Education for 2026-2027, notices 0363 and 0364 from 30.3.2026.
 // https://apps.education.gov.il/mankal/Hodaa.aspx?siduri=362 and 363. The next year has to be added when it is published.
-// from, to: the first and the last day. to_: the name after "until". back: the first day of school. open: a school day.
+// about: what it is. school: said instead of the usual words about school. from, to: the first and the last day. to_: the name after "until". back: the first day of school. open: a school day.
 const HOLIDAYS = [
-  { name: 'ראש השנה', to_: 'לראש השנה', from: '2026-09-11', to: '2026-09-13', back: '2026-09-14' },
-  { name: 'יום הכיפורים', to_: 'ליום הכיפורים', from: '2026-09-20', to: '2026-09-21' },
-  { name: 'החופשה שלפני סוכות', to_: 'לחופשה שלפני סוכות', from: '2026-09-22', to: '2026-09-24' },
-  { name: 'סוכות', to_: 'לסוכות', from: '2026-09-25', to: '2026-10-03', note: 'בחטיבה העליונה עד 4.10' },
-  { name: 'חג הסיגד', to_: 'לחג הסיגד', from: '2026-11-09', to: '2026-11-09', open: true },
-  { name: 'חופשת חנוכה', to_: 'לחופשת חנוכה', from: '2026-12-06', to: '2026-12-12', back: '2026-12-13' },
-  { name: 'ט״ו בשבט', to_: 'לט״ו בשבט', from: '2027-01-23', to: '2027-01-23' },
-  { name: 'פורים', to_: 'לפורים', from: '2027-03-23', to: '2027-03-24', back: '2027-03-25' },
-  { name: 'חופשת פסח', to_: 'לחופשת פסח', from: '2027-04-13', to: '2027-04-28', back: '2027-04-29' },
-  { name: 'יום העצמאות', to_: 'ליום העצמאות', from: '2027-05-12', to: '2027-05-12' },
-  { name: 'ל״ג בעומר', to_: 'לל״ג בעומר', from: '2027-05-25', to: '2027-05-25', open: true },
-  { name: 'יום ירושלים', to_: 'ליום ירושלים', from: '2027-06-04', to: '2027-06-04', open: true },
-  { name: 'שבועות', to_: 'לשבועות', from: '2027-06-10', to: '2027-06-11', back: '2027-06-13' },
-  { name: 'החופש הגדול', to_: 'לחופש הגדול', from: '2027-06-21', to: '2027-08-31', back: '2027-09-01', note: 'ביסודי מתחיל ב-1.7' },
+  { name: 'ראש השנה', about: 'תחילת השנה העברית: תוקעים בשופר ואוכלים תפוח בדבש.', to_: 'לראש השנה', from: '2026-09-11', to: '2026-09-13', back: '2026-09-14' },
+  { name: 'יום הכיפורים', about: 'יום של צום ושל בקשת סליחה, הקדוש ביותר בשנה.', to_: 'ליום הכיפורים', from: '2026-09-20', to: '2026-09-21' },
+  { name: 'החופשה שלפני סוכות', about: 'ימי החופש שבין יום הכיפורים לסוכות.', to_: 'לחופשה שלפני סוכות', from: '2026-09-22', to: '2026-09-24' },
+  { name: 'סוכות', about: 'חג שבו יושבים בסוכה, לזכר הדרך של בני ישראל במדבר.', to_: 'לסוכות', from: '2026-09-25', to: '2026-10-03', note: 'בחטיבה העליונה עד 4.10' },
+  { name: 'חג הסיגד', about: 'חג של יהודי אתיופיה, שבו מתפללים ונזכרים בגעגוע לירושלים.', to_: 'לחג הסיגד', from: '2026-11-09', to: '2026-11-09', open: true },
+  { name: 'חופשת חנוכה', about: 'מדליקים נרות שמונה ימים, לזכר ניצחון המכבים ונס פך השמן.', to_: 'לחופשת חנוכה', from: '2026-12-06', to: '2026-12-12', back: '2026-12-13' },
+  { name: 'ט״ו בשבט', about: 'ראש השנה לאילנות, החג של העצים: נוטעים עצים ואוכלים פירות.', to_: 'לט״ו בשבט', from: '2027-01-23', to: '2027-01-23', school: 'אין לימודים, אבל רק כי הוא יוצא בשבת.' },
+  { name: 'פורים', about: 'מתחפשים וקוראים במגילה איך אסתר הצילה את היהודים מהמן.', to_: 'לפורים', from: '2027-03-23', to: '2027-03-24', back: '2027-03-25' },
+  { name: 'חופשת פסח', about: 'חג החירות, לזכר יציאת מצרים: עושים ליל סדר ואוכלים מצות.', to_: 'לחופשת פסח', from: '2027-04-13', to: '2027-04-28', back: '2027-04-29' },
+  { name: 'יום העצמאות', about: 'יום ההולדת של מדינת ישראל, שהוקמה ב-1948.', to_: 'ליום העצמאות', from: '2027-05-12', to: '2027-05-12' },
+  { name: 'ל״ג בעומר', about: 'היום ה-33 בספירת העומר, שבו נהוג להדליק מדורות.', to_: 'לל״ג בעומר', from: '2027-05-25', to: '2027-05-25', open: true },
+  { name: 'יום ירושלים', about: 'היום שבו זוכרים את איחוד ירושלים במלחמת ששת הימים, ב-1967.', to_: 'ליום ירושלים', from: '2027-06-04', to: '2027-06-04', open: true },
+  { name: 'שבועות', about: 'חג מתן תורה וחג הביכורים, שבו נהוג לאכול מאכלי חלב.', to_: 'לשבועות', from: '2027-06-10', to: '2027-06-11', back: '2027-06-13' },
+  { name: 'החופש הגדול', about: 'חופשת הקיץ, בין שנת לימודים אחת לבאה.', to_: 'לחופש הגדול', from: '2027-06-21', to: '2027-08-31', back: '2027-09-01', note: 'ביסודי מתחיל ב-1.7' },
 ];
+// The last day of school in middle and high school. In elementary school it is 30.6.
+const YEAR_END = '2027-06-20';
+const schoolText = (day) => day.school || (day.open ? 'יש לימודים כרגיל.' : 'אין לימודים.');
+const holidayDates = (day) => (day.from === day.to ? dateText(day.from) : `${dateText(day.from).replace(/\.\d+$/, '')} עד ${dateText(day.to)}`);
 const nowHoliday = () => HOLIDAYS.find((day) => daysLeft(day.from) <= 0 && daysLeft(day.to) >= 0);
 const nextHoliday = () => HOLIDAYS.find((day) => daysLeft(day.from) > 0);
 function untilHoliday(day) {
   const days = daysLeft(day.from);
   return days === 1 ? `מחר ${day.name}` : `${days === 2 ? 'עוד יומיים' : `עוד ${days} ימים`} ${day.to_}`;
 }
+const yearLeft = () => daysLeft(YEAR_END);
+// Exams and works that are still ahead, until the last day of school.
+function leftThisYear() {
+  const list = upcoming().filter((item) => item.date <= YEAR_END);
+  const tests = list.filter(isExam).length;
+  const works = list.length - tests;
+  return {
+    tests: tests === 0 ? 'אין מבחנים בלוח עד אז' : tests === 1 ? 'נשאר לך מבחן אחד עד אז' : `נשארו לך ${tests} מבחנים עד אז`,
+    works: works === 0 ? '' : works === 1 ? 'ועוד עבודה אחת' : `ועוד ${works} עבודות`,
+  };
+}
+const yearText = () => (yearLeft() === 0 ? 'זה היום האחרון של שנת הלימודים!' : yearLeft() === 1 ? 'מחר היום האחרון של שנת הלימודים' : `עוד ${yearLeft() === 2 ? 'יומיים' : `${yearLeft()} ימים`} לסוף שנת הלימודים`);
+function yearCard() {
+  const card = make('div', 'glass average');
+  if (yearLeft() < 0) {
+    card.append(make('b', '', 'שנת הלימודים נגמרה'));
+    return card;
+  }
+  const { tests, works } = leftThisYear();
+  card.append(make('span', '', 'סוף שנת הלימודים'), make('strong', '', yearLeft() === 0 ? 'היום!' : leftText(yearLeft())), make('b', '', `${[tests, works].filter(Boolean).join(', ')}.`),
+    make('small', '', `היום האחרון: ${dateText(YEAR_END)}, בחטיבה ובתיכון. ביסודי: 30.6`));
+  return card;
+}
+
 function renderHolidayRow() {
   const now = nowHoliday();
   const next = nextHoliday();
-  $('holiday-row').hidden = !now && !next;
+  const day = now || next;
+  const year = yearLeft() >= 0;
+  $('holiday-row').hidden = !day && !year;
   $('holiday-row').replaceChildren(
     ...(now ? [make('b', '', `${now.from === now.to ? 'היום' : 'עכשיו'} ${now.name}!`)] : []),
-    ...(next ? [make(now ? 'span' : 'b', '', untilHoliday(next))] : []));
+    ...(!now && next ? [make('b', '', untilHoliday(next))] : []),
+    ...(day ? [make('span', '', `${holidayDates(day)}. ${schoolText(day)}`), make('span', 'row-about', day.about)] : []),
+    ...(now && next ? [make('span', '', untilHoliday(next))] : []),
+    ...(year ? [make('b', 'row-year', yearText()), make('span', '', `${leftThisYear().tests}.`)] : []));
 }
 function renderHolidays() {
   const row = (day) => {
-    const li = make('li', 'glass card holiday');
-    const words = make('div', 'card-words');
-    const dates = day.from === day.to ? dateText(day.from) : `${shortDay(day.from)} עד ${shortDay(day.to)}.${day.to.slice(0, 4)}`;
-    words.append(make('h3', '', day.name), make('p', '', dates));
-    const more = [day.open ? 'יום לימודים רגיל' : '', day.back ? `חוזרים ללימודים: ${dateText(day.back)}` : '', day.note || ''].filter(Boolean).join('. ');
-    if (more) words.append(make('p', 'note', more));
+    const li = make('li', 'glass card');
+    const words = make('div', 'card-top');
     const left = daysLeft(day.from);
-    li.append(words, make('span', 'left', daysLeft(day.to) < 0 ? 'עבר' : left <= 0 ? 'עכשיו' : leftText(left)));
+    words.append(make('h3', 'card-words', day.name), make('span', 'left', daysLeft(day.to) < 0 ? 'עבר' : left <= 0 ? 'עכשיו' : leftText(left)));
+    const more = [schoolText(day), day.back ? `חוזרים ללימודים: ${dateText(day.back)}.` : '', day.note ? `${day.note}.` : ''].filter(Boolean).join(' ');
+    li.append(words, make('p', '', holidayDates(day)), make('p', 'note', day.about), make('p', day.open ? 'school yes' : 'school', more));
     return li;
   };
   const list = (title, days) => {
@@ -176,7 +207,7 @@ function renderHolidays() {
   };
   const past = HOLIDAYS.filter((day) => daysLeft(day.to) < 0);
   const ahead = HOLIDAYS.filter((day) => daysLeft(day.to) >= 0);
-  $('holiday-list').replaceChildren(
+  $('holiday-list').replaceChildren(yearCard(),
     ...(ahead.length ? list('מה מחכה לך', ahead) : [emptyCard('השנה נגמרה', 'צריך להוסיף את לוח החופשות של השנה הבאה.')]),
     ...list('כבר עברו השנה', past),
     make('p', 'holiday-source', 'לפי לוח החופשות של משרד החינוך לשנת תשפ״ז. בית הספר שלך יכול לשנות מעט.'));

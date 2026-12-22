@@ -1,10 +1,8 @@
 'use strict';
 
-// The daily streak with its fire, and the weekly summary. All of it is kept only on the phone.
+// The daily streak with its fire. All of it is kept only on the phone.
 const DAYS = 'liortv.days';     // every day the app was opened: ['2026-12-22']
 const LEVEL = 'liortv.level';   // the last level that was celebrated
-const LOG = 'liortv.log';       // videos watched in the last weeks: [{ day, from, title }]
-const WEEK = 'liortv.week';     // the last week whose summary was shown
 const LEVEL_DAYS = 25;
 
 /* ---------- days ---------- */
@@ -19,7 +17,6 @@ function addDays(key, count) {
 }
 const weekOf = (key) => addDays(key, -toDate(key).getDay()); // the Sunday it began on
 const daysText = (count) => (count === 1 ? 'יום אחד' : count === 2 ? 'יומיים' : `${count} ימים`);
-const videosText = (count) => (count === 1 ? 'סרטון אחד' : `${count} סרטונים`);
 
 function loadDays() {
   const list = read(DAYS, []);
@@ -126,15 +123,6 @@ function openStreak() {
   }
   parts.push(levels);
 
-  const week = weekOf(dayKey());
-  for (const [start, name] of [[week, 'הסיכום של השבוע, עד עכשיו'], [addDays(week, -7), 'הסיכום של השבוע שעבר']]) {
-    if (!weekVideos(start).length) continue;
-    const button = tip(make('button', 'primary', name), 'מראה מה ראית בסרטונים באותו שבוע');
-    button.type = 'button';
-    button.addEventListener('click', () => { $('streak-sheet').close(); openWrapped(start); });
-    parts.push(button);
-  }
-  if (!parts.some((part) => part.matches('.primary'))) parts.push(make('p', 'streak-next', 'הסיכום השבועי יופיע כאן אחרי שתראה סרטונים.'));
   $('streak-body').replaceChildren(...parts);
   $('streak-sheet').showModal();
   $('streak-sheet').scrollTop = 0;
@@ -156,7 +144,7 @@ function weekDots(start) {
 /* ---------- what appears by itself on the home screen ---------- */
 
 let celebrateTimer = 0;
-// First a new level, and after it is closed the weekly summary.
+// First a new level, and after it is closed the new badges.
 function celebrate() {
   clearTimeout(celebrateTimer);
   celebrateTimer = setTimeout(() => {
@@ -165,10 +153,7 @@ function celebrate() {
     const before = read(LEVEL, 0);
     if (level !== before) write(LEVEL, level);
     if (level > before) return openLevel(level);
-    const last = addDays(weekOf(dayKey()), -7);
-    if (read(WEEK, '') === last || !weekVideos(last).length) return;
-    write(WEEK, last);
-    openWrapped(last);
+    openBadges(newBadges());
   }, 600);
 }
 
@@ -190,115 +175,6 @@ function openLevel(level) {
   $('level-sheet').showModal();
 }
 
-/* ---------- the weekly summary ---------- */
-
-// Called once for every video that was watched for the first time.
-function logWatched(video) {
-  const tab = everyTab().find((t) => t.id === video.tab)?.name;
-  const from = video.from || tab || (video.author ? `@${video.author}` : NETS[video.net].name);
-  const oldest = addDays(dayKey(), -21);
-  const log = read(LOG, []).filter((entry) => entry.day >= oldest);
-  write(LOG, [...log, { day: dayKey(), from, title: (video.title || '').slice(0, 120), topic: video.topic }]);
-}
-function weekVideos(start) {
-  const end = addDays(start, 7);
-  return read(LOG, []).filter((entry) => entry.day >= start && entry.day < end);
-}
-
-function ranked(names) {
-  const counts = new Map();
-  names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
-  return [...counts].sort((a, b) => b[1] - a[1]);
-}
-// The subjects of the videos, the most common first.
-function topicsOf(list) {
-  return ranked(list.flatMap(subjectsIn)).filter(([, count]) => count > 1);
-}
-function ranking(list) {
-  const ol = make('ol', 'ranking');
-  const most = list[0]?.[1] || 1;
-  list.slice(0, 3).forEach(([name, count]) => {
-    const li = make('li');
-    const bar = make('i');
-    bar.style.setProperty('--part', count / most);
-    li.append(make('span', '', name), make('b', '', `${count}`), bar);
-    ol.append(li);
-  });
-  return ol;
-}
-
-function openWrapped(start) {
-  const list = weekVideos(start);
-  const channels = ranked(list.map((entry) => entry.from));
-  const topics = topicsOf(list);
-  const count = streak();
-  const end = addDays(start, 6);
-  const short = (key) => `${toDate(key).getDate()}.${toDate(key).getMonth() + 1}`;
-  const now = start === weekOf(dayKey());
-
-  const page = (small, big, text, ...more) => {
-    const section = make('section', 'wrap-page');
-    const card = make('div', 'glass wrap-card');
-    card.append(make('p', 'wrap-small', small), make('h2', String(big).length > 12 ? 'long' : '', String(big)), ...(text ? [make('p', '', text)] : []), ...more);
-    section.append(card);
-    return section;
-  };
-  const chart = make('ul', 'wrap-days');
-  const perDay = Array.from({ length: 7 }, (_, i) => list.filter((entry) => entry.day === addDays(start, i)).length);
-  perDay.forEach((value, i) => {
-    const li = make('li');
-    const bar = make('i');
-    bar.style.setProperty('--part', value / Math.max(...perDay));
-    li.append(make('b', '', value ? `${value}` : ''), bar, make('span', '', ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'][i]));
-    chart.append(li);
-  });
-
-  const first = page(`${short(start)} עד ${short(end)}`, 'השבוע שלך ב-Lior TV', now ? 'השבוע עוד לא נגמר, אז זה הסיכום עד עכשיו.' : 'בוא נראה מה היה בו.', make('p', 'wrap-swipe', 'החלק ימינה, או הקש'));
-  first.querySelector('.wrap-card').prepend(Object.assign(make('img', 'wrap-logo'), { src: 'logo.svg', alt: '' }));
-  const fire = page('הרצף שלך', daysText(count), count === 1 ? 'כאן זה מתחיל. חזור מחר והאש תגדל.' : `${flameName(levelOf(count))}. עוד ${daysText((levelOf(count) + 1) * LEVEL_DAYS - count)} לרמה הבאה.`, weekDots(start));
-  fire.querySelector('.wrap-card').prepend(flame(levelOf(count)));
-
-  const sum = make('dl', 'wrap-sum');
-  for (const [name, value] of [['סרטונים', `${list.length}`], ['הערוץ שלך', channels[0]?.[0] || 'אין'], ['הנושא', topics[0]?.[0] || 'קצת מהכול'], ['רצף', daysText(count)]]) {
-    const pair = make('div');
-    pair.append(make('dt', '', name), make('dd', '', value));
-    sum.append(pair);
-  }
-  const close = tip(make('button', 'primary', 'סגירה'), 'חוזר למסך הבית');
-  close.type = 'button';
-  close.addEventListener('click', () => $('wrapped').close());
-
-  const pages = [
-    first,
-    page('ראית השבוע', videosText(list.length), '', chart),
-    page('הערוץ שהכי ראית', channels[0]?.[0] || 'אין עדיין', '', ranking(channels)),
-    topics.length
-      ? page('הנושא של השבוע', topics[0][0], 'לפי המילים שבכותרות של הסרטונים.', ranking(topics))
-      : page('הנושא של השבוע', 'קצת מהכול', 'לא היה נושא אחד שחזר בכותרות של הסרטונים שראית.'),
-    fire,
-    page('זה היה השבוע שלך', 'הכול ביחד', '', sum, close),
-  ];
-  $('wrap-steps').replaceChildren(...pages.map(() => make('i')));
-  $('wrap-pages').replaceChildren(...pages);
-  $('wrapped').showModal();
-  $('wrap-pages').scrollLeft = 0;
-  wrapMoved();
-}
-
-const wrapIndex = () => Math.round(Math.abs($('wrap-pages').scrollLeft) / $('wrap-pages').clientWidth);
-function wrapMoved() {
-  const index = wrapIndex();
-  [...$('wrap-steps').children].forEach((step, i) => step.classList.toggle('on', i <= index));
-  [...$('wrap-pages').children].forEach((page, i) => page.classList.toggle('on', i === index));
-}
-$('wrap-pages').addEventListener('scroll', wrapMoved, { passive: true });
-// A tap also moves on, for whoever doesn't swipe.
-$('wrap-pages').addEventListener('click', (event) => {
-  if (event.target.closest('button')) return;
-  $('wrap-pages').children[wrapIndex() + 1]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
-});
-
-$('wrap-close').addEventListener('click', () => $('wrapped').close());
 $('level-close').addEventListener('click', () => $('level-sheet').close());
 $('level-sheet').addEventListener('close', celebrate);
 $('streak').addEventListener('click', openStreak);

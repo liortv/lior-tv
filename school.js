@@ -108,7 +108,7 @@ function renderGrades() {
         }));
       return row;
     }));
-    li.append(top, goalBox(subject.name, subject.list.map((grade) => grade.score)), rows);
+    li.append(top, gradeGraph(subject), goalBox(subject.name, subject.list.map((grade) => grade.score)), rows);
     return li;
   }), ...waiting.map(({ subject }) => {
     const li = paint(make('li', 'glass card tinted'), subject);
@@ -116,6 +116,71 @@ function renderGrades() {
     return li;
   }));
   $('grade-list').replaceChildren(...(subjects.length ? [total] : []), cards, add);
+}
+
+// The line of one subject along the year. The earliest grade is on the left, like in maths.
+const chosenGrades = {}; // subject: id of the grade that was tapped
+function gradeGraph({ name, list }) {
+  const box = make('div', 'graph');
+  const grades = [...list].reverse(); // oldest first
+  if (grades.length < 2) {
+    box.append(make('p', '', 'הגרף יופיע אחרי שני ציונים במקצוע.'));
+    return box;
+  }
+  const W = 340, H = 168, LEFT = 30, RIGHT = 14, TOP = 14, BASE = 138;
+  const first = toDate(grades[0].date);
+  const last = toDate(grades[grades.length - 1].date);
+  const start = new Date(first.getFullYear(), first.getMonth(), 1);
+  const end = new Date(last.getFullYear(), last.getMonth() + 1, 1);
+  const goal = goalOf(name);
+  const low = Math.max(0, Math.min(50, Math.floor((Math.min(...grades.map((g) => g.score), goal ?? 100) - 5) / 10) * 10));
+  const x = (date) => LEFT + ((date - start) / (end - start)) * (W - LEFT - RIGHT);
+  const y = (score) => BASE - ((score - low) / (100 - low)) * (BASE - TOP);
+  const points = grades.map((grade) => ({ grade, x: x(toDate(grade.date)), y: y(grade.score) }));
+  const months = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth();
+  const every = Math.ceil(months / 6);
+  const parts = [];
+  for (const score of [100, (100 + low) / 2, low]) parts.push(`<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(score)}" y2="${y(score)}"/><text x="${LEFT - 6}" y="${y(score) + 4}" text-anchor="end">${score}</text>`);
+  for (let i = 0; i < months; i += every) {
+    const month = new Date(start.getFullYear(), start.getMonth() + i, 1);
+    const middle = x(new Date(month.getFullYear(), month.getMonth(), 16));
+    parts.push(`<text x="${middle}" y="${H - 8}" text-anchor="middle">${month.toLocaleDateString('he-IL', { month: 'short' })}</text>`);
+  }
+  if (goal !== undefined) parts.push(`<line class="goal-line" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(goal)}" y2="${y(goal)}"/>`);
+  const line = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  parts.push(`<polyline class="under" points="${line}"/><polyline class="line" points="${line}"/>`, ...points.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="5"/>`));
+
+  const plot = make('button', 'graph-plot');
+  plot.type = 'button';
+  plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" direction="ltr" aria-hidden="true">${parts.join('')}</svg>`;
+  const say = make('p', 'graph-say');
+  say.setAttribute('role', 'status');
+  const choose = (at) => {
+    const { grade } = points[at];
+    chosenGrades[sameName(name)] = grade.id;
+    plot.querySelectorAll('circle').forEach((dot, i) => dot.setAttribute('r', i === at ? 8 : 5));
+    const change = at ? oneDigit(grade.score - grades[at - 1].score) : 0;
+    const move = !at ? 'הציון הראשון' : change > 0 ? `עלייה של ${pointsText(change)}` : change < 0 ? `ירידה של ${pointsText(-change)}` : 'בדיוק כמו הציון הקודם';
+    say.textContent = `${scoreText(grade.score)}, ${dateText(grade.date)}: ${move}`;
+  };
+  let chosen = Math.max(0, points.findIndex((p) => p.grade.id === chosenGrades[sameName(name)]));
+  if (points[chosen].grade.id !== chosenGrades[sameName(name)]) chosen = points.length - 1;
+  // The point nearest to the finger. From a keyboard, the next one.
+  plot.addEventListener('click', (event) => {
+    const area = plot.querySelector('svg').getBoundingClientRect();
+    if (!event.detail) chosen = (chosen + 1) % points.length;
+    else {
+      const [px, py] = [(event.clientX - area.left) * (W / area.width), (event.clientY - area.top) * (H / area.height)];
+      const far = (p) => Math.hypot(p.x - px, p.y - py);
+      chosen = points.reduce((best, p, i) => (far(p) < far(points[best]) ? i : best), 0);
+    }
+    choose(chosen);
+  });
+  plot.setAttribute('aria-label', `גרף הציונים ב${name}: ${grades.map((g) => scoreText(g.score)).join(', ')}`);
+  tip(plot, `לחיצה על נקודה מראה את הציון. הציון האחרון מימין.${goal === undefined ? '' : ' הקו המקווקו: היעד.'}`);
+  box.append(plot, say);
+  choose(chosen);
+  return box;
 }
 
 function openGrade(grade = {}) {

@@ -192,6 +192,7 @@ function renderToday() {
   const text = fillBar($('next-bar'), parts);
   $('next-done').textContent = parts.length ? text : '';
   renderStudyStreak();
+  renderTarget();
   showTime();
 }
 
@@ -262,6 +263,7 @@ function countRounds() {
     }, day));
     timer.saved = minutes;
     write(TIMER, timer);
+    renderTarget();
   }
   const done = Math.floor(ms / ROUND) + (ms % ROUND >= WORK ? 1 : 0);
   if (done <= timer.counted) return;
@@ -291,7 +293,6 @@ function tick() {
     return;
   }
   countRounds();
-  if (focusOn() && VIDEO_SCREENS.includes(view)) leaveVideos();
   const { rest, step } = phase(ms);
   if (step !== timer.step && !document.hidden) {
     timer.step = step;
@@ -302,31 +303,11 @@ function tick() {
   showTime();
 }
 
-// While the 25 minutes run, the videos are locked. They open in the break, when the timer is paused and when it ends.
-const VIDEO_SCREENS = ['hub-videos', 'videos', 'discover', 'saved', 'history', 'search'];
-const focusOn = () => timer.since > 0 && elapsed() <= FORGOTTEN && !phase().rest;
-const focusText = () => (focusOn() ? `נעול. נפתח בעוד ${countdown(phase().left)}` : '');
-function showFocus() {
-  const tile = $('tiles').querySelector('[data-screen=hub-videos]');
-  if (!tile) return;
-  tile.classList.toggle('locked', focusOn());
-  tile.setAttribute('aria-disabled', focusOn());
-  tile.querySelector('.tile-text').textContent = focusText();
-}
-function leaveVideos() {
-  if (view === 'videos' && playlist) { stopFeed(); playlist = null; videos = []; slides = []; current = -1; }
-  trail.length = 0;
-  display('home', true);
-  history.replaceState({ depth: 0 }, '');
-  toast('חוזרים ללמוד. הסרטונים ייפתחו שוב בסוף 25 הדקות.');
-}
-
 function showTime() {
   const { rest, left, total, round } = phase();
   const on = timerOn();
   const running = timer.since > 0;
   $('study-open').textContent = !on ? 'טיימר לימוד' : `${!running ? 'בעצירה' : rest ? 'הפסקה' : 'לומדים'} ${countdown(left)}`;
-  if (view === 'home') showFocus();
   if (view !== 'study') return;
   $('study').classList.toggle('resting', on && rest);
   $('study-time').textContent = countdown(left);
@@ -358,6 +339,7 @@ function renderStudy() {
   if (exam) paint(card, exam.subject).append(subjectName('h3', exam.subject), make('p', '', leftText(daysLeft(exam.date))), checklist(exam));
   $('study-list').replaceChildren(...(exam ? [card] : []));
   renderChart();
+  renderTarget();
   renderStudyStreak();
   showTime();
 }
