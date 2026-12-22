@@ -309,6 +309,12 @@ window.addEventListener('message', (event) => {
     if (data.value === 1) {
       if (slide.wanted) slide.el.classList.remove('direct', 'paused', 'covered');
       else send(slide, 'pause');
+      // A new player mutes itself as it starts, even if sound was already turned on.
+      if (isCurrent && slide.wanted && slide.muted && soundOn && unlocked && !slide.refused) {
+        slide.loudAt = Date.now();
+        send(slide, 'unMute');
+        checkSound(slide);
+      }
     } else if (data.value === 2) {
       // While paused, TikTok fills the player with "More videos". The cover hides it.
       slide.el.classList.add('covered');
