@@ -75,8 +75,8 @@ const INNER = 'M12.300 11.500c.300 2 3 3 3 5.700a3.300 3.300 0 0 1-6.600 0c0-2.4
 let flameCount = 0;
 
 // Every level is bigger and has more: side flames, sparks, and later a turning ring.
-function flame(level) {
-  const [edge, middle, heart] = flameColors(level);
+function flame(level, colors = flameColors(level)) {
+  const [edge, middle, heart] = colors;
   const box = make('span', 'flame');
   box.setAttribute('aria-hidden', 'true');
   box.style.cssText = `--edge-color:${edge};--mid-color:${middle};--grow:${level === 0 ? 0.78 : Math.min(1 + (level - 1) * 0.04, 1.2)}`;

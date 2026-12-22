@@ -45,7 +45,7 @@
   --lights: .6;
   color-scheme: light;
 }
-* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } /* no zoom on a double tap */
 [hidden] { display: none !important; }
 html, body {
   height: var(--app);
@@ -53,6 +53,8 @@ html, body {
   overscroll-behavior: none;
   color: var(--text);
   font: 17px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; /* a long press doesn't open the magnifier */
 }
 html { background: var(--deep); }
 #safe { position: fixed; top: 0; width: 0; height: 0; padding-top: var(--top); visibility: hidden; }
@@ -93,7 +95,8 @@ button { position: relative; overflow: hidden; font: inherit; color: inherit; bo
 .glass:not(button) { background: var(--shine), var(--glass); }
 button, fieldset span { transition: transform .35s cubic-bezier(.3, 1.9, .5, 1), filter .2s; }
 button:active, fieldset label:active span { filter: brightness(1.2); transition-duration: .1s; }
-/* The bubble that spreads from the finger. */
+/* The bubble that spreads from the finger, in a layer that is cut at the button's edges and takes no room. */
+.press { position: absolute !important; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; contain: strict; }
 .bubble {
   position: absolute; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, transparent 34%, color-mix(in srgb, var(--violet) 55%, transparent) 50%, color-mix(in srgb, var(--cyan) 75%, transparent) 61%, rgb(255 255 255 / .8) 66%, transparent 71%),
@@ -113,14 +116,14 @@ button:active, fieldset label:active span { filter: brightness(1.2); transition-
   background: linear-gradient(150deg, rgb(255 255 255 / .34), color-mix(in srgb, var(--violet) 20%, transparent) 40%, color-mix(in srgb, var(--cyan) 28%, transparent));
   -webkit-backdrop-filter: blur(9px) saturate(1.6); backdrop-filter: blur(9px) saturate(1.6);
 }
-#home, #exams, #saved, #search, #requests, #discover, #history, #settings {
+#home, #exams, #study, #saved, #search, #requests, #discover, #history, #settings {
   overflow-y: auto; overscroll-behavior: contain;
   padding: calc(var(--bar) + 16px) 18px calc(var(--bottom) + 28px);
 }
-#home > *, #exams > *, #saved > *, #search > *, #requests > *, #discover > *, #history > *, #settings > * { max-width: 520px; margin-inline: auto; }
+#home > *, #exams > *, #study > *, #saved > *, #search > *, #requests > *, #discover > *, #history > *, #settings > * { max-width: 520px; margin-inline: auto; }
 @keyframes rise { from { transform: translateY(16px); } }
 
-.brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 28px !important; }
+.brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px !important; }
 .brand img { width: 60px; height: 60px; border-radius: 16px; }
 .brand h1 { font-size: 32px; }
 #tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -316,6 +319,7 @@ dialog h1:focus { outline: none; }
 dialog h1 { font-size: 22px; margin-bottom: 14px; }
 dialog h2 { font-size: 17px; margin: 22px 0 6px; }
 label, legend { display: block; color: var(--dim); font-size: 15px; margin-bottom: 6px; padding: 0; }
+input, textarea { -webkit-user-select: text; user-select: text; }
 input, textarea {
   -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 50px; padding: 0 14px;
   font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--edge); border-radius: 14px;
@@ -486,14 +490,60 @@ dialog.full {
 .swatch[aria-pressed=true] .swatch-name { color: var(--text); font-weight: 700; }
 .switch { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: start; }
 .switch small { display: block; color: var(--dim); font-size: 14px; }
-.switch > i:not(.bubble) { position: relative; flex: none; width: 56px; height: 34px; border-radius: 17px; background: var(--faint); border: 1px solid var(--edge); transition: background .3s; }
-.switch > i:not(.bubble)::after { content: ''; position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .35); transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); }
-.switch[aria-checked=true] > i:not(.bubble) { background: var(--strong1); }
-.switch[aria-checked=true] > i:not(.bubble)::after { transform: translateX(-22px); }
+.switch > i:not(.press) { position: relative; flex: none; width: 56px; height: 34px; border-radius: 17px; background: var(--faint); border: 1px solid var(--edge); transition: background .3s; }
+.switch > i:not(.press)::after { content: ''; position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .35); transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); }
+.switch[aria-checked=true] > i:not(.press) { background: var(--strong1); }
+.switch[aria-checked=true] > i:not(.press)::after { transform: translateX(-22px); }
 
 .save.like { top: 180px; }
 .save.like[aria-pressed=true] { border-color: #FF6B94; }
 .save.like[aria-pressed=true] svg { fill: #FF4D7D; stroke: #FF4D7D; }
+
+/* ---------- learning ---------- */
+#today { padding: 18px; border-radius: 28px; margin-bottom: 14px; }
+#greeting { font-size: 25px; line-height: 1.25; }
+#next-exam { display: block; width: 100%; min-height: 44px; padding: 4px 0; text-align: start; border-radius: 10px; }
+#next-done { display: block; margin-top: 6px; color: var(--dim); font-size: 14px; }
+.today-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+#study-open { flex: 1 1 0; min-width: 0; height: auto; min-height: 52px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+.study-streak { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 15px; line-height: 1.3; }
+.study-streak small { display: block; color: var(--dim); font-size: 13px; }
+.study-streak:not(.lit) .flame { filter: grayscale(1); opacity: .55; }
+.study-streak:not(.lit) .flame * { animation: none; }
+.progress { height: 10px; border-radius: 5px; background: var(--faint); overflow: hidden; }
+.progress i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(-90deg, var(--violet), var(--cyan)); transition: width .5s cubic-bezier(.3, 1.1, .5, 1); }
+.checklist { margin-top: 14px; }
+.check-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; text-align: start; }
+.check-head small { margin-inline-start: auto; color: var(--dim); font-size: 14px; }
+.check-head svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s; }
+.check-head[aria-expanded=true] svg { transform: rotate(180deg); }
+.parts { margin-top: 6px; }
+.parts li { display: flex; align-items: center; }
+.part { flex: 1; min-width: 0; min-height: 46px; padding: 6px 0; display: flex; align-items: center; gap: 11px; text-align: start; border-radius: 12px; }
+.part span { min-width: 0; overflow-wrap: anywhere; }
+.tick { flex: none; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--dim); display: grid; place-items: center; transition: background .2s, border-color .2s; }
+.tick svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .3s; }
+.part[aria-checked=true] .tick { background: var(--strong1); border-color: var(--strong1); }
+.part[aria-checked=true] .tick svg { stroke-dashoffset: 0; }
+.part[aria-checked=true] span { color: var(--dim); text-decoration: line-through; }
+.part-remove { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; color: var(--dim); }
+.part-remove svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.part-form { display: flex; gap: 8px; margin-top: 8px; }
+.part-form input { flex: 1; height: 46px; }
+.part-form button { flex: none; min-height: 46px; padding: 0 16px; border-radius: 14px; font-size: 16px; font-weight: 600; background: var(--glass); border: 1px solid var(--edge); }
+
+.study-clock { position: relative; width: 264px; height: 264px; margin-block: 6px 22px; }
+.study-clock svg { width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: var(--faint); stroke-width: 7; }
+#study-ring { stroke: var(--violet); stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .5s linear, stroke .4s; }
+.resting #study-ring { stroke: var(--cyan); }
+.study-clock > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#study-time { font-size: 62px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#study-round { color: var(--dim); font-size: 14px; }
+#study-go { display: block; }
+#study-end { display: block; }
+#study > .study-streak { justify-content: center; margin-top: 18px; }
+#study-exams { flex-wrap: wrap; }
+#study-list { margin-top: 14px; }
 
 /* ---------- small movements ---------- */
 #gear { position: absolute; top: calc(var(--top) + 12px); right: 18px; width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
@@ -516,7 +566,7 @@ dialog.full {
   background: radial-gradient(70% 90% at 88% 22%, color-mix(in srgb, var(--violet) 45%, transparent), transparent), radial-gradient(60% 90% at 5% 90%, color-mix(in srgb, var(--cyan) 30%, transparent), transparent);
 }
 @keyframes glow { from { opacity: .25; } to { opacity: 1; } }
-.tile > * { position: relative; }
+.tile > :not(.press) { position: relative; }
 /* Turned off in the settings, and while a window is open above the screen. */
 .still :is(.backdrop i, .tile svg, .tile::after, .tile::before) { animation: none; }
 .still .tile::after { display: none; }

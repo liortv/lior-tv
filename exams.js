@@ -92,13 +92,14 @@ function examCard(exam) {
   add(exam.done ? 'עוד לא עשיתי' : 'עשיתי', () => {
     saveExams(exams.map((e) => (e.id === exam.id ? { ...e, done: !e.done } : e)));
   });
+  if (!exam.done && days >= 0) add('ללמוד', () => openStudy(exam.id));
   add('עריכה', () => openExam(exam));
   add('מחיקה', () => {
     const before = exams;
     if (saveExams(exams.filter((e) => e.id !== exam.id))) toast('נמחק', () => saveExams(before));
   });
 
-  li.append(top, buttons);
+  li.append(top, ...(exam.done ? [] : [checklist(exam, true)]), buttons);
   return li;
 }
 

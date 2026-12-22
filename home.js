@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 12;
+const VERSION = 13;
 
 // The buttons on the home screen. To add one, add a line here and a <section class="screen"> with the same id in index.html.
 const TILES = [
@@ -12,7 +12,7 @@ const TILES = [
   { screen: 'search', title: 'חיפוש', text: () => 'סרטונים לפי מילה', icon: '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>' },
   { screen: 'requests', title: 'בקשות', text: requestCount, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
 ];
-const OTHER_TITLES = { settings: 'הגדרות' }; // screens that open from another button
+const OTHER_TITLES = { settings: 'הגדרות', study: 'טיימר לימוד' }; // screens that open from another button
 
 function nextExam() {
   const [exam] = upcoming();
@@ -26,6 +26,7 @@ function savedCount() {
 function renderHome() {
   visit();
   renderStreak();
+  renderToday();
   celebrate();
   if (!$('tiles').children.length) {
     $('tiles').append(...TILES.map((tile) => {
@@ -80,6 +81,8 @@ function display(screen, back = false) {
   if (screen === 'history') { historyShown = 60; renderHistory(); }
   if (screen === 'discover') renderDiscover();
   if (screen === 'settings') renderSettings();
+  if (screen === 'study') renderStudy();
+  keepAwake();
   if (before !== screen) glide(before, screen, back);
   if (before === 'videos' && screen !== 'videos') { stopFeed(); watchMemory(false); }
   if (screen === 'videos' && before !== 'videos') startFeed();
@@ -137,18 +140,21 @@ function glide(from, to, back) {
   setTimeout(() => { if (endGlide === end) end(); }, timing.duration);
 }
 
-// Pressing any button: it swells a little, and a bubble of light spreads from the finger.
+// Pressing any button: it sinks a little and springs back, and a bubble of light spreads from the finger.
+// The bubble lives in a layer of its own that takes no room, so it can never stretch the button.
 document.addEventListener('pointerdown', (event) => {
   const button = event.target.closest?.('button, fieldset label');
   if (!button || button.disabled || calm.matches) return;
-  const target = button.matches('label') ? button.querySelector('span') : button;
+  const target = button.matches('label') ? button.querySelector('span') : button.querySelector('.circle') || button;
   const box = target.getBoundingClientRect();
   const bubble = make('i', 'bubble');
   const size = Math.max(box.width, box.height) * 2.2;
   bubble.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - box.left - size / 2}px;top:${event.clientY - box.top - size / 2}px`;
-  target.append(bubble);
-  target.animate([{ scale: 1 }, { scale: 0.94, offset: 0.2 }, { scale: 1.05, offset: 0.55 }, { scale: 0.99, offset: 0.8 }, { scale: 1 }], { duration: 480, easing: 'ease-out' });
-  setTimeout(() => bubble.remove(), 650);
+  const layer = make('i', 'press');
+  layer.append(bubble);
+  target.append(layer);
+  target.animate([{ scale: 1 }, { scale: 0.94, offset: 0.25 }, { scale: 1, offset: 0.6 }, { scale: 0.985, offset: 0.8 }, { scale: 1 }], { duration: 480, easing: 'ease-out' });
+  setTimeout(() => layer.remove(), 650);
 }, { passive: true });
 
 /* ---------- start ---------- */
