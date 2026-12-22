@@ -232,7 +232,7 @@ window.addEventListener('message', (event) => {
     } else if (data.value === 2) {
       // While paused, TikTok fills the player with "More videos". The cover hides it.
       slide.el.classList.add('covered');
-      if (isCurrent && !slide.wanted) slide.el.classList.add('paused');
+      if (isCurrent) slide.el.classList.add('paused'); // also when a tap on likes opened TikTok
     }
   } else if (data.type === 'onMute') {
     slide.muted = Boolean(data.value);

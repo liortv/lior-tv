@@ -61,7 +61,7 @@ header {
   --b: calc(100% - var(--bottom));
   position: absolute; inset: 0; z-index: 2;
   clip-path: polygon(0 70px, 100% 70px, 100% calc(var(--b) - 248px), calc(100% - 62px) calc(var(--b) - 248px),
-    calc(100% - 62px) calc(var(--b) - 76px), 100% calc(var(--b) - 76px), 100% 100%, 0 100%);
+    calc(100% - 62px) 100%, 0 100%);
 }
 .soundtap .touch { bottom: calc(var(--bottom) + 62px); --b: calc(100% + 62px); }
 .paused .touch { clip-path: none; }
