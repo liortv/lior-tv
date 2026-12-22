@@ -1,0 +1,101 @@
+:root {
+  --bg: #0B0B10;
+  --panel: #17171F;
+  --line: #2C2C38;
+  --text: #F4F4F8;
+  --dim: #A3A3B5;
+  --violet: #9B5CFF;
+  --cyan: #5CE1FF;
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --bar: calc(var(--top) + 56px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+header {
+  position: fixed; inset: 0 0 auto; z-index: 5;
+  height: var(--bar); padding: var(--top) 14px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg);
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+.brand img { width: 34px; height: 34px; }
+.actions { display: flex; gap: 6px; }
+.actions button { width: 44px; height: 44px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; }
+.actions svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#add { background: var(--text); color: var(--bg); }
+#sound .on, .sound-on #sound .off { display: none; }
+.sound-on #sound .on { display: inline; }
+.sound-on #sound { color: var(--cyan); }
+
+#feed {
+  position: fixed; inset: var(--bar) 0 0;
+  overflow-y: scroll; scroll-snap-type: y mandatory;
+  overscroll-behavior: contain; scrollbar-width: none; outline: none;
+}
+#feed::-webkit-scrollbar { display: none; }
+.slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
+.slide iframe {
+  position: absolute; top: 0; bottom: var(--bottom); left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 560px; height: calc(100% - var(--bottom)); border: 0; background: #000;
+}
+/* The TikTok player swallows touches, so this layer catches swipes and taps. */
+.touch { position: absolute; inset: 0; z-index: 2; }
+.direct .touch { bottom: auto; height: 30%; }
+.hint {
+  position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 88%; padding: 9px 15px; border-radius: 14px;
+  background: var(--panel); text-align: center; font-size: 15px; display: none; pointer-events: none;
+}
+.direct .hint { display: block; }
+.play {
+  position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 78px; height: 78px; border-radius: 50%; background: rgb(11 11 16 / .72);
+  display: none; place-items: center; pointer-events: none;
+}
+.play svg { width: 36px; fill: #fff; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.paused:not(.direct) .play { display: grid; }
+.notice { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center; }
+.notice p { color: var(--dim); max-width: 30ch; }
+.notice a { color: var(--cyan); }
+.slide > .notice { position: absolute; inset: 0; z-index: 3; background: var(--bg); pointer-events: none; }
+.slide > .notice :is(a, button) { min-height: 44px; padding: 10px 20px; pointer-events: auto; }
+.slide > .notice button { border-radius: 12px; background: var(--panel); }
+
+dialog {
+  position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; max-height: 85%;
+  margin: 0 auto; padding: 22px 20px calc(20px + var(--bottom)); overflow-y: auto;
+  color: var(--text); background: var(--panel); border: 0; border-radius: 22px 22px 0 0;
+}
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog h1 { font-size: 22px; margin-bottom: 14px; }
+dialog h2 { font-size: 17px; margin: 22px 0 6px; }
+label { display: block; color: var(--dim); font-size: 15px; margin-bottom: 6px; }
+input { width: 100%; height: 50px; padding: 0 14px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+#form-msg { min-height: 26px; padding: 6px 0; color: #FFB4A8; font-size: 15px; }
+.primary { width: 100%; height: 50px; border-radius: 12px; font-weight: 700; color: var(--bg); background: var(--cyan); }
+.primary:disabled { opacity: .55; }
+.plain { width: 100%; height: 46px; margin-top: 6px; color: var(--dim); }
+ul { list-style: none; padding: 0; }
+li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); }
+li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+li button { min-height: 46px; padding: 0 6px; color: #FFB4A8; }
+
+#toast {
+  position: fixed; z-index: 6; left: 50%; bottom: calc(var(--bottom) + 28px); transform: translateX(-50%);
+  max-width: 88%; padding: 11px 17px; border-radius: 14px; background: var(--text); color: var(--bg);
+  text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+#toast.show { opacity: 1; }

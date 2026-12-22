@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lior TV</title>
+  <meta name="theme-color" content="#0B0B10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lior TV">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="logo.svg" alt=""><span dir="ltr">Lior TV</span></div>
+    <div class="actions">
+      <button id="sound" type="button" aria-label="הפעלת קול">
+        <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+      </button>
+      <button id="add" type="button" aria-label="הוספת סרטון">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="feed" tabindex="0" aria-label="פיד הסרטונים"></main>
+
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <form id="add-form" novalidate>
+      <h1 id="sheet-title">הוספת סרטון</h1>
+      <label for="link">קישור מטיקטוק</label>
+      <input id="link" type="url" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.tiktok.com/…">
+      <p id="form-msg" role="alert"></p>
+      <button id="submit" class="primary" type="submit">הוספה לפיד</button>
+      <button id="close" class="plain" type="button">סגירה</button>
+    </form>
+    <section id="mine" hidden>
+      <h2>סרטונים שהוספת כאן</h2>
+      <ul id="mine-list"></ul>
+    </section>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

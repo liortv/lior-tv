@@ -1,0 +1,11 @@
+# רשימת הסרטונים של Lior TV
+# קישור אחד בכל שורה. שורה שמתחילה ב-# היא הערה, והאפליקציה מתעלמת ממנה.
+# צריך קישור מלא, כזה שכתוב בו /video/ ומספר ארוך.
+
+https://www.tiktok.com/@n12news/video/7601557469197765895
+https://www.tiktok.com/@aimprove/video/7346144436159515905
+https://www.tiktok.com/@anapurply/video/7552280723617582348
+https://www.tiktok.com/@kan_news/video/7509961599067688210
+https://www.tiktok.com/@eilon.grouper/video/7318643859624381697
+https://www.tiktok.com/@kan_news/video/7449468670788504850
+https://www.tiktok.com/@aimprove/video/7441164850501405960
