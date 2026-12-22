@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=15">
-  <script src="theme.js?v=15"></script>
+  <link rel="stylesheet" href="style.css?v=16">
+  <script src="theme.js?v=16"></script>
 </head>
 <body class="sound-on" data-screen="home">
   <div id="safe"></div>
@@ -39,6 +39,7 @@
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <button id="add-grade" type="button" aria-label="הוספת ציון"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="add-note" type="button" aria-label="הוספת סיכום"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button id="add-homework" type="button" aria-label="הוספת שיעורי בית"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
   </header>
@@ -56,6 +57,7 @@
       </div>
       <div id="today" class="glass">
         <h2 id="greeting"></h2>
+        <button id="day-row" type="button"></button>
         <button id="next-exam" type="button" data-screen="exams"></button>
         <div id="next-bar" class="progress"><i></i></div>
         <small id="next-done"></small>
@@ -77,11 +79,30 @@
       <button id="study-go" class="primary" type="button"></button>
       <button id="study-end" class="plain" type="button" hidden>סיום</button>
       <p class="study-streak"></p>
+      <h2 class="group">כמה למדתי השבוע</h2>
+      <div id="chart" class="glass panel"></div>
       <h2 class="group">מה לומדים עכשיו?</h2>
       <div id="study-exams" class="chips" role="group" aria-label="מה לומדים עכשיו"></div>
       <div id="study-list"></div>
     </section>
     <section id="grades" class="screen"><div id="grade-list"></div></section>
+    <section id="schedule" class="screen">
+      <div id="schedule-days" class="chips" role="group" aria-label="איזה יום"></div>
+      <div id="schedule-list"></div>
+      <form id="lesson-form" class="glass panel" novalidate>
+        <label id="lesson-label" for="lesson-text"></label>
+        <div class="part-form">
+          <input id="lesson-text" type="text" autocomplete="off" maxlength="40" enterkeyhint="done" placeholder="למשל: מתמטיקה">
+          <button id="lesson-go" type="submit"></button>
+        </div>
+        <p>או בלחיצה אחת:</p>
+        <div id="lesson-quick" class="chips"></div>
+      </form>
+    </section>
+    <section id="notebook" class="screen">
+      <div id="notebook-names" class="chips" role="group" aria-label="איזה מקצוע"></div>
+      <div id="notebook-list"></div>
+    </section>
     <section id="homework" class="screen"><div id="homework-list"></div></section>
     <section id="cards" class="screen">
       <div id="deck-names" class="chips" role="group" aria-label="של איזה מבחן"></div>
@@ -135,9 +156,11 @@
       <button id="look-move" class="glass panel switch" type="button" role="switch">
         <span><strong>תנועה ברקע</strong><small>אפשר לכבות כדי לחסוך סוללה</small></span><i></i>
       </button>
+      <h2 class="group">צבעים למקצועות</h2>
+      <div id="color-list" class="glass panel"></div>
       <h2 class="group">גיבוי</h2>
       <div class="glass panel">
-        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, ציונים, שיעורי בית, רצפים, סרטונים והגדרות.</p>
+        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, ציונים, יעדים, שיעורי בית, מערכת שעות, מחברת, גרף הלמידה, רצפים, סרטונים, צבעים והגדרות.</p>
         <p id="backup-last"></p>
         <button id="backup-go" class="primary" type="button">גיבוי</button>
         <label class="file-button"><input id="restore-file" type="file"><span>שחזור</span></label>
@@ -193,7 +216,7 @@
     <form id="exam-form" novalidate>
       <h1 id="exam-title" tabindex="-1" autofocus>הוספה ללוח</h1>
       <label for="exam-subject">מקצוע</label>
-      <input id="exam-subject" type="text" autocomplete="off" maxlength="40">
+      <input id="exam-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
       <fieldset>
         <legend>מה זה?</legend>
         <label><input type="radio" name="kind" value="מבחן" checked><span>מבחן</span></label>
@@ -299,6 +322,46 @@
       <button id="paste-close" class="plain" type="button">סגירה</button>
     </form>
   </dialog>
+  <dialog id="color-sheet" aria-labelledby="color-title">
+    <h1 id="color-title" tabindex="-1" autofocus></h1>
+    <ul id="color-circles" class="swatches"></ul>
+    <div id="color-warn" class="warn" role="alert" hidden>
+      <p id="color-text"></p>
+      <div class="two">
+        <button id="color-no" class="primary" type="button">צבע אחר</button>
+        <button id="color-yes" type="button">לבחור בכל זאת</button>
+      </div>
+    </div>
+    <button id="color-auto" class="plain" type="button">שהאפליקציה תבחר לבד</button>
+    <button id="color-close" class="plain" type="button">סגירה</button>
+  </dialog>
+  <dialog id="note-sheet" aria-labelledby="note-title">
+    <form id="note-form" novalidate>
+      <h1 id="note-title" tabindex="-1" autofocus></h1>
+      <label for="note-subject">מקצוע</label>
+      <input id="note-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <label for="note-date">תאריך השיעור</label>
+      <input id="note-date" type="date">
+      <label for="note-text">מה למדנו?</label>
+      <textarea id="note-text" rows="7" dir="auto" maxlength="5000"></textarea>
+      <p id="note-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="note-close" class="plain" type="button">סגירה</button>
+    </form>
+  </dialog>
+  <dialog id="goal-sheet" aria-labelledby="goal-title">
+    <form id="goal-form" novalidate>
+      <h1 id="goal-title" tabindex="-1" autofocus></h1>
+      <label for="goal-subject">מקצוע</label>
+      <input id="goal-subject" type="text" list="subjects" autocomplete="off" maxlength="40">
+      <label for="goal-score">איזה ממוצע אתה רוצה?</label>
+      <input id="goal-score" type="text" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="למשל: 90">
+      <p id="goal-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="goal-delete" class="plain" type="button">מחיקת היעד</button>
+      <button id="goal-close" class="plain" type="button">ביטול</button>
+    </form>
+  </dialog>
   <datalist id="subjects"></datalist>
 
   <div id="lock" hidden>
@@ -314,21 +377,22 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=15"></script>
-  <script src="app.js?v=15"></script>
-  <script src="tabs.js?v=15"></script>
-  <script src="exams.js?v=15"></script>
-  <script src="library.js?v=15"></script>
-  <script src="history.js?v=15"></script>
-  <script src="discover.js?v=15"></script>
-  <script src="requests.js?v=15"></script>
-  <script src="streak.js?v=15"></script>
-  <script src="study.js?v=15"></script>
-  <script src="school.js?v=15"></script>
-  <script src="colors.js?v=15"></script>
-  <script src="cards.js?v=15"></script>
-  <script src="lock.js?v=15"></script>
-  <script src="backup.js?v=15"></script>
-  <script src="home.js?v=15"></script>
+  <script src="nets.js?v=16"></script>
+  <script src="app.js?v=16"></script>
+  <script src="tabs.js?v=16"></script>
+  <script src="exams.js?v=16"></script>
+  <script src="library.js?v=16"></script>
+  <script src="history.js?v=16"></script>
+  <script src="discover.js?v=16"></script>
+  <script src="requests.js?v=16"></script>
+  <script src="streak.js?v=16"></script>
+  <script src="study.js?v=16"></script>
+  <script src="school.js?v=16"></script>
+  <script src="planner.js?v=16"></script>
+  <script src="colors.js?v=16"></script>
+  <script src="cards.js?v=16"></script>
+  <script src="lock.js?v=16"></script>
+  <script src="backup.js?v=16"></script>
+  <script src="home.js?v=16"></script>
 </body>
 </html>

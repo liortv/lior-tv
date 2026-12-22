@@ -116,7 +116,16 @@ function examCard(exam) {
   cards.type = 'button';
   cards.append(make('b', '', 'כרטיסיות שינון'), make('small', '', cardsText(cardsOf(exam.id).length)));
   cards.addEventListener('click', () => openCards(exam.id));
-  li.append(top, ...(exam.done ? [] : [checklist(exam, true)]), ...(exam.done && !exam.cards?.length ? [] : [cards]), buttons);
+  const links = exam.done && !exam.cards?.length ? [] : [cards];
+  const notes = notesOf(exam.subject).length;
+  if (notes) {
+    const link = make('button', 'cards-link');
+    link.type = 'button';
+    link.append(make('b', '', 'סיכומים מהמחברת'), make('small', '', notesText(notes)));
+    link.addEventListener('click', () => openNotebook(exam.subject));
+    links.push(link);
+  }
+  li.append(top, ...(exam.done ? [] : [checklist(exam, true)]), ...links, buttons);
   return li;
 }
 
@@ -145,6 +154,7 @@ function renderExams() {
 
 function openExam(exam) {
   editing = exam ? exam.id : null;
+  fillSubjects();
   $('exam-title').textContent = exam ? 'עריכה' : 'הוספה ללוח';
   $('exam-subject').value = exam ? exam.subject : '';
   $('exam-date').value = exam ? exam.date : '';

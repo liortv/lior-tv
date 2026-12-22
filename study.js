@@ -179,6 +179,7 @@ function renderToday() {
     : [make('span', '', 'אין מבחנים קרובים')]));
   $('banners').replaceChildren(...upcoming().filter((e) => daysLeft(e.date) <= 1).map(examBanner));
   renderBackup();
+  renderDay();
   const parts = exam?.parts || [];
   const text = fillBar($('next-bar'), parts);
   $('next-done').textContent = parts.length ? text : '';
@@ -201,7 +202,7 @@ function examBanner(exam) {
 
 /* ---------- timer ---------- */
 
-const NO_TIMER = { exam: '', before: 0, since: 0, step: 0 };
+const NO_TIMER = { exam: '', before: 0, since: 0, step: 0, counted: 0 }; // counted: rounds that are already in the chart
 let timer = { ...NO_TIMER, ...read(TIMER, {}) };
 let ticking = 0;
 let sound = null;
@@ -234,21 +235,37 @@ function startTimer() {
   setTimer({ since: Date.now() });
   markStudy();
 }
-const pauseTimer = () => setTimer({ before: elapsed(), since: 0 });
+// Every 25 minutes that were finished are counted, also if the phone was closed when they ended.
+function countRounds() {
+  const ms = elapsed();
+  const done = Math.floor(ms / ROUND) + (ms % ROUND >= WORK ? 1 : 0);
+  if (done <= timer.counted) return;
+  const days = [];
+  for (let n = timer.counted; n < done; n++) days.push(dayKey(new Date((timer.since || Date.now()) - timer.before + n * ROUND + WORK)));
+  timer.counted = done;
+  write(TIMER, timer);
+  addRounds(days);
+}
+function pauseTimer() {
+  countRounds();
+  setTimer({ before: elapsed(), since: 0 });
+}
 function endTimer() {
+  countRounds();
   const before = { ...timer };
   const minutes = learned(elapsed());
-  setTimer({ before: 0, since: 0, step: 0 });
+  setTimer({ before: 0, since: 0, step: 0, counted: 0 });
   toast(`למדת ${minutesText(minutes)}`, () => setTimer(before));
 }
 
 function tick() {
   const ms = elapsed();
   if (ms > FORGOTTEN) {
-    setTimer({ before: 0, since: 0, step: 0 });
+    setTimer({ before: 0, since: 0, step: 0, counted: 0 });
     toast('הטיימר נשאר דלוק הרבה זמן, אז עצרתי אותו.');
     return;
   }
+  countRounds();
   const { rest, step } = phase(ms);
   if (step !== timer.step && !document.hidden) {
     timer.step = step;
@@ -294,6 +311,7 @@ function renderStudy() {
   const card = make('div', 'glass card tinted');
   if (exam) paint(card, exam.subject).append(subjectName('h3', exam.subject), make('p', '', leftText(daysLeft(exam.date))), checklist(exam));
   $('study-list').replaceChildren(...(exam ? [card] : []));
+  renderChart();
   renderStudyStreak();
   showTime();
 }
@@ -301,6 +319,7 @@ function renderStudy() {
 function openStudy(id) {
   if (id) setTimer({ exam: id });
   else if (!timerOn() && !upcoming().some((e) => e.id === timer.exam)) setTimer({ exam: upcoming()[0]?.id || '' });
+  chartDay = -1;
   go('study');
 }
 

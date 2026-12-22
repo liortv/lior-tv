@@ -30,9 +30,7 @@ function textButton(text, label, action) {
 }
 // Suggests the subjects that were already written, so each has one spelling.
 function fillSubjects() {
-  const names = new Map();
-  [...exams, ...loadList(GRADES), ...loadList(HOMEWORK)].forEach(({ subject }) => names.set(sameName(subject), subject));
-  $('subjects').replaceChildren(...[...names.values()].map((name) => Object.assign(make('option'), { value: name })));
+  $('subjects').replaceChildren(...[...allSubjects().values()].map((name) => Object.assign(make('option'), { value: name })));
 }
 function wireSheet(name) {
   const sheet = $(`${name}-sheet`);
@@ -77,12 +75,17 @@ function drawGrades() {
 }
 function renderGrades() {
   const subjects = gradeSubjects();
-  if (!subjects.length) {
-    $('grade-list').replaceChildren(emptyCard('עוד אין ציונים', 'לחץ על הפלוס למעלה כדי לרשום ציון.'));
+  const add = make('button', 'plain', 'הוספת יעד למקצוע');
+  add.type = 'button';
+  add.addEventListener('click', () => openGoal());
+  // Goals of subjects that have no grade yet.
+  const waiting = Object.values(read(GOALS, {})).filter((goal) => !subjects.some((subject) => sameName(subject.name) === sameName(goal.subject)));
+  if (!subjects.length && !waiting.length) {
+    $('grade-list').replaceChildren(emptyCard('עוד אין ציונים', 'לחץ על הפלוס למעלה כדי לרשום ציון.'), add);
     return;
   }
   const total = make('div', 'glass average');
-  total.append(make('span', '', 'ממוצע כללי'), make('strong', '', scoreText(totalAverage(subjects))),
+  if (subjects.length) total.append(make('span', '', 'ממוצע כללי'), make('strong', '', scoreText(totalAverage(subjects))),
     make('small', '', subjects.length === 1 ? 'לפי מקצוע אחד' : `לפי ${subjects.length} מקצועות, כל מקצוע נחשב אותו דבר`));
   const cards = make('ul', 'cards');
   cards.append(...subjects.map((subject) => {
@@ -103,10 +106,14 @@ function renderGrades() {
         }));
       return row;
     }));
-    li.append(top, rows);
+    li.append(top, goalBox(subject.name, subject.list.map((grade) => grade.score)), rows);
+    return li;
+  }), ...waiting.map(({ subject }) => {
+    const li = paint(make('li', 'glass card tinted'), subject);
+    li.append(subjectName('h3', subject), goalBox(subject, []));
     return li;
   }));
-  $('grade-list').replaceChildren(total, cards);
+  $('grade-list').replaceChildren(...(subjects.length ? [total] : []), cards, add);
 }
 
 function openGrade(grade = {}) {

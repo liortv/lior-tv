@@ -93,7 +93,7 @@ $('restore-file').addEventListener('change', async () => {
   const size = (key) => { const list = JSON.parse(found.data.find(([name]) => name === key)?.[1] || '[]'); return Array.isArray(list) ? list : []; };
   const boards = size(EXAMS);
   const cards = boards.reduce((sum, exam) => sum + (exam.cards?.length || 0), 0);
-  $('restore-text').textContent = `${found.at ? `הגיבוי נעשה ב-${dayText(found.at)}. ` : ''}יש בו: מבחנים ${boards.length}, ציונים ${size(GRADES).length}, שיעורי בית ${size(HOMEWORK).length}, כרטיסיות ${cards}.`;
+  $('restore-text').textContent = `${found.at ? `הגיבוי נעשה ב-${dayText(found.at)}. ` : ''}יש בו: מבחנים ${boards.length}, ציונים ${size(GRADES).length}, שיעורי בית ${size(HOMEWORK).length}, כרטיסיות ${cards}, סיכומים ${size(NOTES).length}.`;
   $('restore-sheet').showModal();
 });
 $('restore-go').addEventListener('click', () => {
@@ -133,7 +133,7 @@ function studyText() {
   title('ציונים:');
   const subjects = gradeSubjects();
   if (!subjects.length) lines.push('עוד אין');
-  subjects.forEach((subject) => lines.push(`- ${subject.name}: ממוצע ${scoreText(subject.average)} (${subject.list.map((grade) => `${scoreText(grade.score)} ב-${dayText(toDate(grade.date))}`).join(', ')})`));
+  subjects.forEach((subject) => lines.push(`- ${subject.name}: ממוצע ${scoreText(subject.average)}${goalOf(subject.name) === undefined ? '' : `, יעד ${goalOf(subject.name)}`} (${subject.list.map((grade) => `${scoreText(grade.score)} ב-${dayText(toDate(grade.date))}`).join(', ')})`));
   if (subjects.length) lines.push(`ממוצע כללי: ${scoreText(totalAverage(subjects))}`);
 
   title('שיעורי בית:');

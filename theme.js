@@ -91,6 +91,7 @@ function renderSettings() {
   $('look-pairs').replaceChildren(...PAIRS.map(([name, bg, accent]) => swatch(name, BACKGROUNDS[bg], ACCENTS[accent], look.bg === bg && look.accent === accent, { bg, accent })));
   $('look-bg').replaceChildren(...Object.entries(BACKGROUNDS).map(([id, bg]) => swatch(bg.name, bg, null, look.bg === id, { bg: id })));
   $('look-accent').replaceChildren(...Object.entries(ACCENTS).map(([id, accent]) => swatch(accent.name, null, accent, look.accent === id, { accent: id })));
+  renderColors();
   $('look-move').setAttribute('aria-checked', !look.still);
   if (place >= 0) $(focused).querySelectorAll('button')[place]?.focus({ preventScroll: true });
 }
