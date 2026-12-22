@@ -2,6 +2,7 @@
 
 // The exam board. Everything is kept on the phone itself, under this name.
 const EXAMS = 'liortv.exams';
+const SETUP = 'liortv.setup'; // the version whose exams were already added
 const SOON = 3; // this many days or fewer gets the bright color
 
 // Kept only for a phone that used the app before version 14 and never changed its board. A new visitor gets an empty one.
@@ -17,9 +18,17 @@ let editing = null; // id of the item being edited, or null for a new one
 function loadExams() {
   try {
     const saved = JSON.parse(localStorage.getItem(EXAMS));
-    if (Array.isArray(saved)) return saved;
-    const list = localStorage.getItem('liortv.days') ? FIRST_EXAMS : [];
+    const used = localStorage.getItem('liortv.days');
+    let list = Array.isArray(saved) ? saved : [];
+    // Once, on a phone that already used the app: the three exams must be there, on the right dates.
+    if (used && localStorage.getItem(SETUP) !== '15') {
+      for (const exam of FIRST_EXAMS) {
+        const found = list.find((e) => e.id === exam.id) || list.find((e) => e.subject === exam.subject && e.date === exam.date);
+        list = found ? list.map((e) => (e === found ? { ...e, date: exam.date } : e)) : [...list, exam];
+      }
+    }
     localStorage.setItem(EXAMS, JSON.stringify(list));
+    localStorage.setItem(SETUP, '15');
     return list;
   } catch { return []; }
 }
@@ -74,13 +83,13 @@ function make(tag, className, text) {
 
 function examCard(exam) {
   const days = daysLeft(exam.date);
-  const li = make('li', 'glass card');
+  const li = paint(make('li', 'glass card tinted'), exam.subject);
   if (exam.done) li.classList.add('done');
   else if (days >= 0 && days <= SOON) li.classList.add('soon');
 
   const top = make('div', 'card-top');
   const words = make('div', 'card-words');
-  words.append(make('h3', '', exam.subject), make('p', '', `${exam.kind} · ${dateText(exam.date)}`));
+  words.append(subjectName('h3', exam.subject), make('p', '', `${exam.kind} · ${dateText(exam.date)}`));
   if (exam.note) words.append(make('p', 'note', exam.note));
   top.append(words, make('span', 'left', exam.done ? 'עשיתי' : leftText(days)));
 
@@ -103,7 +112,11 @@ function examCard(exam) {
     if (saveExams(exams.filter((e) => e.id !== exam.id))) toast('נמחק', () => saveExams(before));
   });
 
-  li.append(top, ...(exam.done ? [] : [checklist(exam, true)]), buttons);
+  const cards = make('button', 'cards-link');
+  cards.type = 'button';
+  cards.append(make('b', '', 'כרטיסיות שינון'), make('small', '', cardsText(cardsOf(exam.id).length)));
+  cards.addEventListener('click', () => openCards(exam.id));
+  li.append(top, ...(exam.done ? [] : [checklist(exam, true)]), ...(exam.done && !exam.cards?.length ? [] : [cards]), buttons);
   return li;
 }
 

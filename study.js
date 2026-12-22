@@ -48,8 +48,9 @@ const folded = new Set(); // lists that were closed on the board
 const partsOf = (id) => exams.find((e) => e.id === id)?.parts || [];
 
 // Saves without drawing the whole board again, so the keyboard stays open between one part and the next.
-function saveParts(id, parts) {
-  const list = exams.map((e) => (e.id === id ? { ...e, parts } : e));
+const saveParts = (id, parts) => saveExam(id, { parts });
+function saveExam(id, values) {
+  const list = exams.map((e) => (e.id === id ? { ...e, ...values } : e));
   if (!write(EXAMS, list)) {
     toast('הטלפון לא מאפשר לשמור. בדוק שאתה לא בגלישה פרטית.');
     return false;
@@ -173,12 +174,29 @@ function greeting(hour = new Date().getHours()) {
 function renderToday() {
   const [exam] = upcoming();
   $('greeting').textContent = greeting();
-  $('next-exam').textContent = exam ? `המבחן הכי קרוב: ${exam.subject}, ${leftText(daysLeft(exam.date))}` : 'אין מבחנים קרובים';
+  $('next-exam').replaceChildren(...(exam
+    ? [make('span', '', 'המבחן הכי קרוב:'), subjectName('b', exam.subject), make('span', '', leftText(daysLeft(exam.date)))]
+    : [make('span', '', 'אין מבחנים קרובים')]));
+  $('banners').replaceChildren(...upcoming().filter((e) => daysLeft(e.date) <= 1).map(examBanner));
+  renderBackup();
   const parts = exam?.parts || [];
   const text = fillBar($('next-bar'), parts);
   $('next-done').textContent = parts.length ? text : '';
   renderStudyStreak();
   showTime();
+}
+
+// The day before an exam, and on the day itself.
+function examBanner(exam) {
+  const today = daysLeft(exam.date) === 0;
+  const banner = paint(make('button', 'banner'), exam.subject);
+  banner.type = 'button';
+  const parts = exam.parts || [];
+  const left = parts.filter((part) => !part.done).length;
+  const more = today ? 'בהצלחה!' : !parts.length ? 'לחץ כדי לפתוח את הלוח' : !left ? 'סיימת את כל הרשימה. כל הכבוד!' : left === 1 ? 'נשאר לך עוד חלק אחד ללמוד' : `נשארו לך עוד ${left} חלקים ללמוד`;
+  banner.append(make('strong', '', `${today ? 'היום' : 'מחר'} ${exam.kind} ב${exam.subject}`), make('span', '', more));
+  banner.addEventListener('click', () => go('exams'));
+  return banner;
 }
 
 /* ---------- timer ---------- */
@@ -268,12 +286,13 @@ function renderStudy() {
   $('study-exams').replaceChildren(...options.map(([id, name]) => {
     const button = make('button', '', name);
     button.type = 'button';
+    if (id) paint(button, name);
     button.setAttribute('aria-pressed', id === (exam?.id || ''));
     button.addEventListener('click', () => pickExam(id));
     return button;
   }));
-  const card = make('div', 'glass card');
-  if (exam) card.append(make('h3', '', exam.subject), make('p', '', leftText(daysLeft(exam.date))), checklist(exam));
+  const card = make('div', 'glass card tinted');
+  if (exam) paint(card, exam.subject).append(subjectName('h3', exam.subject), make('p', '', leftText(daysLeft(exam.date))), checklist(exam));
   $('study-list').replaceChildren(...(exam ? [card] : []));
   renderStudyStreak();
   showTime();

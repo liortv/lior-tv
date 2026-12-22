@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=14">
-  <script src="theme.js?v=14"></script>
+  <link rel="stylesheet" href="style.css?v=15">
+  <script src="theme.js?v=15"></script>
 </head>
 <body class="sound-on" data-screen="home">
   <div id="safe"></div>
@@ -48,6 +48,12 @@
       <button id="streak" type="button"></button>
       <button id="gear" type="button" data-screen="settings" aria-label="הגדרות"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.500l1 2.600 2 .8 2.500-1.200 1.800 1.800-1.200 2.500.8 2 2.600 1-2.600 1-.8 2 1.200 2.500-1.800 1.800-2.500-1.200-2 .8-1 2.600-1-2.600-2-.8-2.500 1.200-1.800-1.800 1.200-2.500-.8-2-2.600-1 2.600-1 .8-2-1.200-2.500 1.800-1.800 2.500 1.200 2-.8z"/></svg></button>
       <div class="brand"><img src="logo.svg" alt=""><h1 dir="ltr">Lior TV</h1></div>
+      <div id="banners"></div>
+      <div id="remind" class="glass" hidden>
+        <p><strong>זמן לגיבוי</strong><span id="remind-text"></span></p>
+        <button id="remind-go" class="primary" type="button">גיבוי</button>
+        <button id="remind-later" type="button">מחר</button>
+      </div>
       <div id="today" class="glass">
         <h2 id="greeting"></h2>
         <button id="next-exam" type="button" data-screen="exams"></button>
@@ -77,6 +83,16 @@
     </section>
     <section id="grades" class="screen"><div id="grade-list"></div></section>
     <section id="homework" class="screen"><div id="homework-list"></div></section>
+    <section id="cards" class="screen">
+      <div id="deck-names" class="chips" role="group" aria-label="של איזה מבחן"></div>
+      <div id="deck-play"></div>
+      <div id="deck-tools">
+        <button id="card-add" class="primary" type="button">הוספת כרטיסייה</button>
+        <button id="paste-open" class="primary" type="button">הדבקה</button>
+      </div>
+      <h2 id="deck-count" class="group"></h2>
+      <div id="deck-list"></div>
+    </section>
     <section id="saved" class="screen"><div id="saved-list"></div></section>
     <section id="search" class="screen">
       <form id="search-form" role="search">
@@ -119,6 +135,13 @@
       <button id="look-move" class="glass panel switch" type="button" role="switch">
         <span><strong>תנועה ברקע</strong><small>אפשר לכבות כדי לחסוך סוללה</small></span><i></i>
       </button>
+      <h2 class="group">גיבוי</h2>
+      <div class="glass panel">
+        <p>שומר לקובץ את כל מה שבאפליקציה: מבחנים, צ'קליסטים, כרטיסיות, ציונים, שיעורי בית, רצפים, סרטונים והגדרות.</p>
+        <p id="backup-last"></p>
+        <button id="backup-go" class="primary" type="button">גיבוי</button>
+        <label class="file-button"><input id="restore-file" type="file"><span>שחזור</span></label>
+      </div>
       <h2 class="group">סיסמה</h2>
       <button id="pass-open" class="glass panel switch" type="button"><strong>שינוי סיסמה</strong></button>
     </section>
@@ -245,6 +268,37 @@
       <button id="pass-close" class="plain" type="button">ביטול</button>
     </form>
   </dialog>
+  <dialog id="restore-sheet" aria-labelledby="restore-title">
+    <h1 id="restore-title" tabindex="-1" autofocus>לשחזר מהגיבוי?</h1>
+    <p id="restore-text"></p>
+    <p class="warn">כל מה ששמור עכשיו באפליקציה יוחלף במה שבקובץ. הסיסמה לא משתנה.</p>
+    <button id="restore-go" class="primary" type="button">כן, לשחזר</button>
+    <button id="restore-close" class="plain" type="button">ביטול</button>
+  </dialog>
+  <dialog id="card-sheet" aria-labelledby="card-title">
+    <form id="card-form" novalidate>
+      <h1 id="card-title" tabindex="-1" autofocus></h1>
+      <label for="card-q">שאלה</label>
+      <textarea id="card-q" class="short" rows="2" dir="auto" maxlength="300"></textarea>
+      <label for="card-a">תשובה</label>
+      <textarea id="card-a" class="short" rows="2" dir="auto" maxlength="300"></textarea>
+      <p id="card-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">שמירה</button>
+      <button id="card-close" class="plain" type="button">סגירה</button>
+    </form>
+  </dialog>
+  <dialog id="paste-sheet" aria-labelledby="paste-title">
+    <form id="paste-form" novalidate>
+      <h1 id="paste-title" tabindex="-1" autofocus>הדבקת כרטיסיות</h1>
+      <label for="paste-text">כל שורה היא כרטיסייה: שאלה - תשובה</label>
+      <textarea id="paste-text" rows="7" placeholder="בירת צרפת - פריז&#10;dog - כלב"></textarea>
+      <button id="paste-read" class="plain" type="button">להדביק מה שהעתקתי</button>
+      <p id="paste-found" role="status"></p>
+      <p id="paste-msg" class="form-msg" role="alert"></p>
+      <button class="primary" type="submit">הוספת הכרטיסיות</button>
+      <button id="paste-close" class="plain" type="button">סגירה</button>
+    </form>
+  </dialog>
   <datalist id="subjects"></datalist>
 
   <div id="lock" hidden>
@@ -260,18 +314,21 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <script src="nets.js?v=14"></script>
-  <script src="app.js?v=14"></script>
-  <script src="tabs.js?v=14"></script>
-  <script src="exams.js?v=14"></script>
-  <script src="library.js?v=14"></script>
-  <script src="history.js?v=14"></script>
-  <script src="discover.js?v=14"></script>
-  <script src="requests.js?v=14"></script>
-  <script src="streak.js?v=14"></script>
-  <script src="study.js?v=14"></script>
-  <script src="school.js?v=14"></script>
-  <script src="home.js?v=14"></script>
-  <script src="lock.js?v=14"></script>
+  <script src="nets.js?v=15"></script>
+  <script src="app.js?v=15"></script>
+  <script src="tabs.js?v=15"></script>
+  <script src="exams.js?v=15"></script>
+  <script src="library.js?v=15"></script>
+  <script src="history.js?v=15"></script>
+  <script src="discover.js?v=15"></script>
+  <script src="requests.js?v=15"></script>
+  <script src="streak.js?v=15"></script>
+  <script src="study.js?v=15"></script>
+  <script src="school.js?v=15"></script>
+  <script src="colors.js?v=15"></script>
+  <script src="cards.js?v=15"></script>
+  <script src="lock.js?v=15"></script>
+  <script src="backup.js?v=15"></script>
+  <script src="home.js?v=15"></script>
 </body>
 </html>

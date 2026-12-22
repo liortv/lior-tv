@@ -1,15 +1,17 @@
 'use strict';
 
-const VERSION = 14;
+const VERSION = 15;
 
 // The buttons on the home screen. To add one, add a line here and a <section class="screen"> with the same id in index.html.
 const TILES = [
   { screen: 'videos', title: 'סרטונים', text: () => 'הפיד שלך', wide: true, icon: '<path d="M8 5.5v13l10.5-6.5z"/>' },
   { screen: 'discover', title: 'גלה', text: discoverCount, icon: '<circle cx="12" cy="12" r="8.500"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>' },
   { screen: 'history', title: 'היסטוריה', text: () => 'מה שכבר היה', icon: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4.500v4h4M12 8v4.500l3 1.800"/>' },
-  { screen: 'exams', title: 'לוח מבחנים', text: nextExam, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
-  { screen: 'homework', title: 'שיעורי בית', text: homeworkText, icon: '<path d="M5 5.500h9M5 10.500h6M5 15.500h5M13 16.500l2.500 2.500 5-6"/>' },
+  { screen: 'exams', title: 'לוח מבחנים', text: nextExam, subject: () => upcoming()[0]?.subject, icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M9 15l2 2 4-4"/>' },
+  { screen: 'homework', title: 'שיעורי בית', text: homeworkText, subject: () => openWork()[0]?.subject, icon: '<path d="M5 5.500h9M5 10.500h6M5 15.500h5M13 16.500l2.500 2.500 5-6"/>' },
   { screen: 'grades', title: 'ציונים', text: gradesText, icon: '<path d="M5 19.500V13M12 19.500V5M19 19.500V9"/>' },
+  { screen: 'cards', title: 'כרטיסיות', text: allCardsText, icon: '<rect x="4" y="8.500" width="13" height="11" rx="2.500"/><path d="M8 8.500V7a2.500 2.500 0 0 1 2.500-2.500h7A2.500 2.500 0 0 1 20 7v6a2.500 2.500 0 0 1-2.500 2.500H17"/>' },
+  { href: 'https://claude.ai/new', act: copyForClaude, title: 'תשאל את קלוד', text: () => 'מעתיק הכול ופותח', icon: '<path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-6L8 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/>' },
   { screen: 'saved', title: 'מועדפים', text: savedCount, icon: '<path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-4.300L6 20V5.500a1 1 0 0 1 1-1z"/>' },
   { screen: 'search', title: 'חיפוש', text: () => 'סרטונים לפי מילה', icon: '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/>' },
   { screen: 'requests', title: 'בקשות', text: requestCount, icon: '<path d="M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18z"/><path d="M14.500 6.500l3 3M13 19.500h6"/>' },
@@ -32,21 +34,28 @@ function renderHome() {
   celebrate();
   if (!$('tiles').children.length) {
     $('tiles').append(...TILES.map((tile) => {
-      const button = make('button', `glass tile${tile.wide ? ' wide' : ''}`);
-      button.type = 'button';
-      button.dataset.screen = tile.screen;
+      const button = make(tile.href ? 'a' : 'button', `glass tile${tile.wide ? ' wide' : ''}`);
+      if (tile.href) Object.assign(button, { href: tile.href, target: '_blank', rel: 'noopener', draggable: false });
+      else { button.type = 'button'; button.dataset.screen = tile.screen; }
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${tile.icon}</svg>`;
       const words = make('span', 'tile-words');
       words.append(make('strong', '', tile.title), make('span', ''));
       button.append(words);
       button.addEventListener('click', () => {
+        if (tile.act) return tile.act();
         if (tile.screen === 'videos') playlist = null;
         go(tile.screen);
       });
       return button;
     }));
   }
-  TILES.forEach((tile, i) => { $('tiles').children[i].querySelector('span span').textContent = tile.text(); });
+  TILES.forEach((tile, i) => {
+    const text = $('tiles').children[i].querySelector('span span');
+    const subject = tile.subject?.();
+    text.textContent = tile.text();
+    text.classList.toggle('dot', Boolean(subject));
+    if (subject) paint(text, subject);
+  });
   $('version').textContent = `גרסה ${VERSION}${guard.crashes ? ` · נסגרה באמצע: ${guard.crashes}` : ''}`;
 }
 
@@ -79,12 +88,13 @@ function display(screen, back = false) {
   if (screen === 'exams') renderExams();
   if (screen === 'homework') renderHomework();
   if (screen === 'grades') renderGrades();
+  if (screen === 'cards') renderCards();
   if (screen === 'saved') renderSaved();
   if (screen === 'search') renderSearch();
   if (screen === 'requests') renderRequests();
   if (screen === 'history') { historyShown = 60; renderHistory(); }
   if (screen === 'discover') renderDiscover();
-  if (screen === 'settings') renderSettings();
+  if (screen === 'settings') { renderSettings(); renderBackup(); }
   if (screen === 'study') renderStudy();
   keepAwake();
   if (before !== screen) glide(before, screen, back);
@@ -147,7 +157,7 @@ function glide(from, to, back) {
 // Pressing any button: it sinks a little and springs back, and a bubble of light spreads from the finger.
 // The bubble lives in a layer of its own that takes no room, so it can never stretch the button.
 document.addEventListener('pointerdown', (event) => {
-  const button = event.target.closest?.('button, fieldset label');
+  const button = event.target.closest?.('button, a.tile, fieldset label');
   if (!button || button.disabled || calm.matches) return;
   const target = button.matches('label') ? button.querySelector('span') : button.querySelector('.circle') || button;
   const box = target.getBoundingClientRect();

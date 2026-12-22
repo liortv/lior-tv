@@ -86,10 +86,10 @@ function renderGrades() {
     make('small', '', subjects.length === 1 ? 'לפי מקצוע אחד' : `לפי ${subjects.length} מקצועות, כל מקצוע נחשב אותו דבר`));
   const cards = make('ul', 'cards');
   cards.append(...subjects.map((subject) => {
-    const li = make('li', 'glass card');
+    const li = paint(make('li', 'glass card tinted'), subject.name);
     const top = make('div', 'card-top');
     const words = make('div', 'card-words');
-    words.append(make('h3', '', subject.name), make('p', '', 'ממוצע במקצוע'));
+    words.append(subjectName('h3', subject.name), make('p', '', 'ממוצע במקצוע'));
     top.append(words, make('span', 'left', scoreText(subject.average)));
     const rows = make('ul', 'grade-rows');
     rows.append(...subject.list.map((grade) => {
@@ -159,14 +159,14 @@ function drawHomework() { if (view === 'homework') renderHomework(); }
 
 function workCard(work) {
   const days = daysLeft(work.date);
-  const li = make('li', `glass card work${work.done ? ' done' : days <= 1 ? ' soon' : ''}`);
+  const li = paint(make('li', `glass card tinted work${work.done ? ' done' : days <= 1 ? ' soon' : ''}`), work.subject);
   const check = make('button', 'part');
   check.type = 'button';
   check.setAttribute('role', 'checkbox');
   check.setAttribute('aria-checked', work.done);
   check.innerHTML = '<i class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></i>';
   const words = make('span', 'work-words');
-  words.append(make('strong', '', work.subject), make('span', '', work.text), make('small', '', dateText(work.date)));
+  words.append(subjectName('strong', work.subject), make('span', '', work.text), make('small', '', dateText(work.date)));
   check.append(words);
   check.addEventListener('click', () => {
     const done = check.getAttribute('aria-checked') !== 'true';
